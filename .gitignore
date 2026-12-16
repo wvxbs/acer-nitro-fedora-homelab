@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.env
+**/secrets.yaml
+**/rclone.conf
+node_modules/
+.next/
+coverage/

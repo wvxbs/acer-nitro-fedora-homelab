@@ -1,0 +1,17 @@
+[
+  {
+    "id": "home",
+    "name": "Serviços",
+    "path": "/"
+  },
+  {
+    "id": "monitoring",
+    "name": "Monitoramento",
+    "path": "/monitoring"
+  },
+  {
+    "id": "settings",
+    "name": "Configurações",
+    "path": "/settings"
+  }
+]
