@@ -110,14 +110,40 @@ if [ "$RCLONE_RECOVERY" -eq 1 ]; then
 
   RCLONE_MOUNT_PATH=$(compose config --format json | python3 -c \
     'import json,sys; d=json.load(sys.stdin); v=d["services"].get("rclone-biblioteca",{}).get("volumes",[]); print(next((x["source"] for x in v if x.get("target")=="/media/onedrive"), ""))')
-  if [ -n "$RCLONE_MOUNT_PATH" ] && command -v findmnt >/dev/null 2>&1 && command -v fusermount3 >/dev/null 2>&1; then
-    MOUNT_TYPE=$(findmnt -rn --mountpoint "$RCLONE_MOUNT_PATH" -o FSTYPE 2>/dev/null || true)
-    case "$MOUNT_TYPE" in
-      fuse|fuse.*)
-        echo "Desmontando mount FUSE preso em $RCLONE_MOUNT_PATH..."
-        fusermount3 -uz "$RCLONE_MOUNT_PATH"
-        ;;
-    esac
+  if [ -z "$RCLONE_MOUNT_PATH" ]; then
+    echo "Não consegui determinar o diretório do mount do rclone pelo Compose." >&2
+    exit 1
+  fi
+
+  if command -v findmnt >/dev/null 2>&1; then
+    MOUNT_INFO=$(findmnt -rn --mountpoint "$RCLONE_MOUNT_PATH" -o TARGET,FSTYPE 2>/dev/null || true)
+    if [ -n "$MOUNT_INFO" ]; then
+      set -- $MOUNT_INFO
+      MOUNT_TARGET=$1
+      MOUNT_TYPE=$2
+      case "$MOUNT_TYPE" in
+        fuse|fuse.*)
+          echo "Desmontando mount FUSE preso em $MOUNT_TARGET ($MOUNT_TYPE)..."
+          if command -v fusermount3 >/dev/null 2>&1; then
+            fusermount3 -uz "$MOUNT_TARGET"
+          elif command -v umount >/dev/null 2>&1; then
+            umount -l "$MOUNT_TARGET"
+          else
+            echo "Nem fusermount3 nem umount estão disponíveis para limpar o mount FUSE." >&2
+            exit 1
+          fi
+          ;;
+        *)
+          echo "O mount em $RCLONE_MOUNT_PATH é $MOUNT_TYPE; não vou desmontá-lo automaticamente." >&2
+          exit 1
+          ;;
+      esac
+    else
+      echo "Nenhum mount FUSE antigo encontrado em $RCLONE_MOUNT_PATH."
+    fi
+  else
+    echo "findmnt não está disponível; não consigo verificar com segurança o mount FUSE antigo." >&2
+    exit 1
   fi
 
   case " $DEPLOYED_SERVICES " in

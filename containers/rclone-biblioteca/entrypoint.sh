@@ -28,16 +28,20 @@ fi
 
 mkdir -p "$RCLONE_MOUNT_PATH" "$RCLONE_CACHE_DIR"
 
-# Remove a stale FUSE mount left by a previous container instance.
-echo "Checking for stale FUSE mounts..."
-
-fusermount3 -uz "$RCLONE_MOUNT_PATH" 2>/dev/null || true
+# Remove a stale FUSE mount left by a previous container instance. If it is
+# still present and cannot be detached, stop with that error instead of looping.
+if awk -v path="$RCLONE_MOUNT_PATH" '$2 == path && $3 ~ /^fuse/ { found = 1 } END { exit !found }' /proc/mounts; then
+  echo "Detaching stale FUSE mount at ${RCLONE_MOUNT_PATH}..."
+  fusermount3 -uz "$RCLONE_MOUNT_PATH" || {
+    echo "Could not detach stale FUSE mount at ${RCLONE_MOUNT_PATH}." >&2
+    exit 1
+  }
+fi
 
 echo "Mounting ${RCLONE_REMOTE_NAME}:${ONEDRIVE_PATH} read-only at ${RCLONE_MOUNT_PATH}..."
 
 exec rclone \
   --config "$RCLONE_CONFIG" \
-  --config-read-only \
   mount "${RCLONE_REMOTE_NAME}:${ONEDRIVE_PATH}" "$RCLONE_MOUNT_PATH" \
   --read-only \
   --allow-other \

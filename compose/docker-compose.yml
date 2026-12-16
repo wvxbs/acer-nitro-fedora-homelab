@@ -90,7 +90,8 @@ services:
       RCLONE_BUFFER_SIZE: "${RCLONE_BUFFER_SIZE}"
       RCLONE_LOG_LEVEL: "${RCLONE_LOG_LEVEL}"
     volumes:
-      - "${RCLONE_CONFIG_PATH}:/rclone-source:ro"
+      # rclone may need to persist refreshed OAuth tokens in rclone.conf.
+      - "${RCLONE_CONFIG_PATH}:/rclone-source"
       - "${ONEDRIVE_MOUNT_PATH}:/media/onedrive:rshared"
       - "${RCLONE_CACHE_DIR}:/cache"
     healthcheck:
