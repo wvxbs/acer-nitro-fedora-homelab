@@ -44,4 +44,6 @@ services:
       HOST_METRICS_URL: "${HOST_METRICS_URL:-http://host.docker.internal:9108/metrics}"
       HOST_METRICS_TOKEN: "${HOST_METRICS_TOKEN:-CHANGE_ME}"
 
-    command: sh -c "yarn install && yarn run dev"
+    # Turbopack's worker crashes with ENOENT: uv_cwd in this bind-mounted
+    # development container. Webpack avoids that worker process path.
+    command: sh -c "yarn install && yarn run dev --webpack"

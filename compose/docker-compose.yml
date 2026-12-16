@@ -122,6 +122,7 @@ services:
     depends_on:
       rclone-biblioteca:
         condition: service_healthy
+        restart: true
     environment:
       JELLYFIN_PublishedServerUrl: "http://${LAN_IP}:${JELLYFIN_PORT:-8096}"
     volumes:
