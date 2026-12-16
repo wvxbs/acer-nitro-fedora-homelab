@@ -10,7 +10,7 @@ Repositório dos serviços do homelab mantidos em Docker Compose, da dashboard e
 - `scripts/metrics_agent.py`: coletor do host, exposto na porta 9108 e protegido por `HOST_METRICS_TOKEN`.
 - `containers/rclone-biblioteca/`: imagem auxiliar construída pelo serviço `rclone-biblioteca` no Compose.
 
-O `rclone-biblioteca` monta a pasta remota em `ONEDRIVE_MOUNT_PATH`, definida no host. O arquivo indicado por `RCLONE_CONFIG_PATH` deve ser o arquivo `rclone.conf` e é montado somente para leitura. O mount FUSE é somente leitura; o Jellyfin recebe apenas essa pasta e só inicia depois que o healthcheck confirmar o mount.
+O `rclone-biblioteca` monta a pasta remota em `ONEDRIVE_MOUNT_PATH`, definida no host. `RCLONE_CONFIG_PATH` pode apontar para o arquivo `rclone.conf` ou para a pasta que contém esse arquivo; a montagem é somente para leitura. O mount FUSE é somente leitura; o Jellyfin recebe apenas essa pasta e só inicia depois que o healthcheck confirmar o mount.
 
 Os endereços em `dashboard/public/services.json` e `dashboard/public/samba.json` usam o IP reservado para documentação `192.0.2.10`. Troque pelo endereço do seu servidor antes de usar a dashboard. Para os backups, ajuste `dashboard/public/time-machine.json` e defina `NITRO_TIME_MACHINE_ID_1`, `NITRO_TIME_MACHINE_PATH_1`, `NITRO_TIME_MACHINE_ID_2` e `NITRO_TIME_MACHINE_PATH_2` no serviço do coletor, mantendo os IDs alinhados.
 

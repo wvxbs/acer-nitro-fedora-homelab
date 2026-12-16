@@ -4,13 +4,22 @@ set -eu
 : "${RCLONE_REMOTE_NAME:=onedrive}"
 : "${ONEDRIVE_PATH:?Set ONEDRIVE_PATH to the remote media folder.}"
 : "${RCLONE_MOUNT_PATH:=/media/onedrive}"
-: "${RCLONE_CONFIG:=/config/rclone.conf}"
+: "${RCLONE_CONFIG_SOURCE:=/rclone-source}"
 : "${RCLONE_CACHE_DIR:=/cache}"
 : "${RCLONE_DIR_CACHE_TIME:=1m}"
 : "${RCLONE_VFS_CACHE_MAX_SIZE:=20G}"
 : "${RCLONE_VFS_CACHE_MAX_AGE:=12h}"
 : "${RCLONE_BUFFER_SIZE:=64M}"
 : "${RCLONE_LOG_LEVEL:=INFO}"
+
+if [ -d "$RCLONE_CONFIG_SOURCE" ]; then
+  RCLONE_CONFIG="$RCLONE_CONFIG_SOURCE/rclone.conf"
+elif [ -f "$RCLONE_CONFIG_SOURCE" ]; then
+  RCLONE_CONFIG="$RCLONE_CONFIG_SOURCE"
+else
+  echo "rclone config source is neither a file nor a directory: $RCLONE_CONFIG_SOURCE" >&2
+  exit 2
+fi
 
 if [ ! -r "$RCLONE_CONFIG" ]; then
   echo "rclone config not readable: $RCLONE_CONFIG" >&2

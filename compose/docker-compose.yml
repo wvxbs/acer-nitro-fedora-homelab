@@ -58,7 +58,6 @@ services:
     environment:
       RCLONE_REMOTE_NAME: "${RCLONE_REMOTE_NAME}"
       ONEDRIVE_PATH: "${ONEDRIVE_PATH}"
-      RCLONE_CONFIG: /config/rclone.conf
       RCLONE_CACHE_DIR: /cache
       RCLONE_DIR_CACHE_TIME: "${RCLONE_DIR_CACHE_TIME}"
       RCLONE_VFS_CACHE_MAX_SIZE: "${RCLONE_VFS_CACHE_MAX_SIZE}"
@@ -66,7 +65,7 @@ services:
       RCLONE_BUFFER_SIZE: "${RCLONE_BUFFER_SIZE}"
       RCLONE_LOG_LEVEL: "${RCLONE_LOG_LEVEL}"
     volumes:
-      - "${RCLONE_CONFIG_PATH}:/config:ro"
+      - "${RCLONE_CONFIG_PATH}:/rclone-source:ro"
       - "${ONEDRIVE_MOUNT_PATH}:/media/onedrive:rshared"
       - "${RCLONE_CACHE_DIR}:/cache"
     healthcheck:
