@@ -208,27 +208,3 @@ services:
       - "${APPDATA_DIR}/minecraft-java:/data"
     tty: true
     stdin_open: true
-
-  minecraft-bedrock:
-    image: itzg/minecraft-bedrock-server:latest
-    container_name: minecraft-bedrock
-    profiles: ["minecraft-bedrock"]
-    network_mode: host
-    restart: unless-stopped
-    environment:
-      EULA: "TRUE"
-      VERSION: "${MINECRAFT_BEDROCK_VERSION}"
-      TZ: "${TZ}"
-      SERVER_NAME: "$MINECRAFT_BEDROCK_SERVER_NAME"
-      LEVEL_NAME: "$MINECRAFT_BEDROCK_LEVEL_NAME"
-      GAMEMODE: "$MINECRAFT_BEDROCK_GAMEMODE"
-      DIFFICULTY: "$MINECRAFT_BEDROCK_DIFFICULTY"
-      MAX_PLAYERS: "$MINECRAFT_BEDROCK_MAX_PLAYERS"
-      ONLINE_MODE: "true"
-      ALLOW_LIST: "$MINECRAFT_BEDROCK_ALLOW_LIST"
-      VIEW_DISTANCE: "32"
-      TICK_DISTANCE: "4"
-    volumes:
-      - "${APPDATA_DIR}/minecraft-bedrock:/data"
-    tty: true
-    stdin_open: true

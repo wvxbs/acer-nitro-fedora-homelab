@@ -56,7 +56,6 @@ compose() {
     --profile media \
     --profile iot \
     --profile minecraft-java \
-    --profile minecraft-bedrock \
     "$@"
 }
 
