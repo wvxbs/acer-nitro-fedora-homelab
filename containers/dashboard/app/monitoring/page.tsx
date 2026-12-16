@@ -1,9 +1,8 @@
 
 "use client";
 
-import type { CardProps, TimeMachineVolumeConfig } from "@/types/layout";
+import type { CardProps } from "@/types/layout";
 import type { DiskMetrics, DiskFilesystem } from "@/types/metrics";
-import timeMachineVolumes from "@/public/time-machine.json";
 
 import Card from "@/components/ui/Card";
 import CardContainer from "@/components/layout/CardContainer";
@@ -30,8 +29,7 @@ import {
     useRamMetrics,
     useGpuMetrics,
 } from "@/contexts/MetricsContext";
-
-const configuredVolumes: TimeMachineVolumeConfig[] = timeMachineVolumes;
+import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
 
 function findDiskForPath(
     disks: Record<string, DiskMetrics>,
@@ -226,8 +224,9 @@ function MonitoringContent() {
     const diskNames = useDiskNames();
     const disks = useDisksMetrics();
     const { t } = useLanguage();
+    const config = useDashboardConfig();
 
-    if (!ready) {
+    if (!ready || !config) {
         return (
             <div className="
                 mx-auto rounded-xl
@@ -240,11 +239,8 @@ function MonitoringContent() {
         );
     }
 
-    const volumeDescriptions = t.monitoring.timeMachine.volumes as Record<string, string>;
-
-    const volumes = configuredVolumes.map((volume) => ({
+    const volumes = config.timeMachineVolumes.map((volume) => ({
         ...volume,
-        description: volumeDescriptions[volume.id] ?? volume.description,
         ...findDiskForPath(disks, volume.path),
     }));
 

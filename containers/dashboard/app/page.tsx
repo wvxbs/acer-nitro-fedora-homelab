@@ -1,22 +1,17 @@
+"use client";
+
 import LinkCard from "@/components/ui/LinkCard";
 import FileDrop from "@/components/ui/FileDrop";
-import services from "@/public/services.json";
 import CardContainer from "@/components/layout/CardContainer";
-
-type Service = {
-    name: string;
-    url: string;
-    desc?: string;
-    tags: string[];
-};
+import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
 
 export default function Home() {
-    const itens: Service[] = services;
+    const config = useDashboardConfig();
 
     return (
         <>
             <CardContainer page="home">
-                {itens.map((service) => (
+                {config?.services.map((service) => (
                     <LinkCard
                         key={service.name}
                         id={service.name}

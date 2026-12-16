@@ -2,14 +2,16 @@
 
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import sambaConfig from "@/public/samba.json";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { CardProps, SambaConfig } from "@/types/layout";
-
-const smb: SambaConfig = sambaConfig;
+import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
+import type { CardProps } from "@/types/layout";
 
 export default function FileDrop({ id = "file-drop", ...cardProps }: CardProps) {
     const { t } = useLanguage();
+    const config = useDashboardConfig();
+    const smb = config?.samba;
+
+    if (!smb?.url) return null;
 
     return (
         <Card

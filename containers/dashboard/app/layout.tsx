@@ -7,6 +7,7 @@ import Navbar from "@/components/layout/Navbar";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { DashboardCardsProvider } from "@/contexts/CardsContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { DashboardConfigProvider } from "@/contexts/DashboardConfigContext";
 import type { ContainerProps } from "@/types/layout";
 
 export const metadata: Metadata = {
@@ -55,17 +56,19 @@ export default function RootLayout({
             ">
                 <LanguageProvider>
                     <ThemeProvider>
-                        <DashboardCardsProvider>
-                            <Navbar />
+                        <DashboardConfigProvider>
+                            <DashboardCardsProvider>
+                                <Navbar />
 
-                            <main className="
-                                mx-auto w-full min-w-0
-                                max-w-6xl
-                                px-6 py-8 pt-28
-                            ">
-                                {children}
-                            </main>
-                        </DashboardCardsProvider>
+                                <main className="
+                                    mx-auto w-full min-w-0
+                                    max-w-6xl
+                                    px-6 py-8 pt-28
+                                ">
+                                    {children}
+                                </main>
+                            </DashboardCardsProvider>
+                        </DashboardConfigProvider>
                     </ThemeProvider>
                 </LanguageProvider>
             </body>

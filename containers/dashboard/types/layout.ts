@@ -79,6 +79,13 @@ export interface RouteConfig {
     path: string;
 }
 
+export interface DashboardService {
+    name: string;
+    url: string;
+    desc?: string;
+    tags: string[];
+}
+
 export interface TimeMachineVolumeConfig {
     id: string;
     name: string;
@@ -89,6 +96,12 @@ export interface TimeMachineVolumeConfig {
 export interface SambaConfig {
     url: string;
     windowsPath: string;
+}
+
+export interface DashboardConfig {
+    services: DashboardService[];
+    samba: SambaConfig;
+    timeMachineVolumes: TimeMachineVolumeConfig[];
 }
 
 export interface ManagedCardProps extends CardProps {

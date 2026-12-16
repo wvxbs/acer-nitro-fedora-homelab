@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -10,6 +11,41 @@ import time
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+
+def load_project_environment():
+    env_file = Path(__file__).resolve().parents[1] / "compose" / ".env"
+    if not env_file.is_file():
+        return
+
+    managed_keys = {"HOST_METRICS_TOKEN"}
+    for index in (1, 2):
+        suffix = str(index)
+        managed_keys.update({
+            f"NITRO_TIME_MACHINE_ID_{suffix}",
+            f"NITRO_TIME_MACHINE_PATH_{suffix}",
+        })
+
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+
+        key, separator, raw_value = line.partition("=")
+        key = key.strip()
+        if not separator or key not in managed_keys or key in os.environ:
+            continue
+
+        try:
+            parts = shlex.split(raw_value, comments=True, posix=True)
+        except ValueError:
+            continue
+        os.environ[key] = parts[0] if parts else ""
+
+
+load_project_environment()
 
 TOKEN = os.environ["HOST_METRICS_TOKEN"]
 RAPL = Path("/sys/class/powercap/intel-rapl:0")

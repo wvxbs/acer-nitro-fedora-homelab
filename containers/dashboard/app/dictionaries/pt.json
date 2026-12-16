@@ -132,11 +132,7 @@
       "usedPercent": "{percent} utilizado",
       "todayAt": "hoje às {time}",
       "yesterdayAt": "ontem às {time}",
-      "dateAt": "{date} às {time}",
-      "volumes": {
-        "backup-1": "Backup do computador A",
-        "backup-2": "Backup do computador B"
-      }
+      "dateAt": "{date} às {time}"
     },
     "disk": {
       "usedSpace": "Espaço utilizado",

@@ -17,23 +17,28 @@ if [ -d "$RCLONE_CONFIG_SOURCE" ]; then
 elif [ -f "$RCLONE_CONFIG_SOURCE" ]; then
   RCLONE_CONFIG="$RCLONE_CONFIG_SOURCE"
 else
-  echo "rclone config source is neither a file nor a directory: $RCLONE_CONFIG_SOURCE" >&2
+  echo "Invalid rclone config source: $RCLONE_CONFIG_SOURCE" >&2
   exit 2
 fi
 
 if [ ! -r "$RCLONE_CONFIG" ]; then
-  echo "rclone config not readable: $RCLONE_CONFIG" >&2
+  echo "Rclone config not readable: $RCLONE_CONFIG" >&2
   exit 2
 fi
 
-# The host bind mount must exist before Docker starts this container.
 mkdir -p "$RCLONE_MOUNT_PATH" "$RCLONE_CACHE_DIR"
+
+# Remove a stale FUSE mount left by a previous container instance.
+echo "Checking for stale FUSE mounts..."
+
+fusermount3 -uz "$RCLONE_MOUNT_PATH" 2>/dev/null || true
 
 echo "Mounting ${RCLONE_REMOTE_NAME}:${ONEDRIVE_PATH} read-only at ${RCLONE_MOUNT_PATH}..."
 
-# tini forwards stop signals to rclone and reaps child processes.
-exec rclone mount "${RCLONE_REMOTE_NAME}:${ONEDRIVE_PATH}" "$RCLONE_MOUNT_PATH" \
+exec rclone \
   --config "$RCLONE_CONFIG" \
+  --config-read-only \
+  mount "${RCLONE_REMOTE_NAME}:${ONEDRIVE_PATH}" "$RCLONE_MOUNT_PATH" \
   --read-only \
   --allow-other \
   --uid 1000 --gid 1000 --umask 000 \
