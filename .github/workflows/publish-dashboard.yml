@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
     paths:
-      - "/containers/dashboard/**"
+      - "containers/dashboard/**"
       - ".github/workflows/publish-dashboard.yml"
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: /containers/dashboard
+          context: containers/dashboard
           push: true
           tags: |
             wvxbs/dashboard:latest
