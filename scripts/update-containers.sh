@@ -8,7 +8,7 @@ ENV_FILE="$REPO_ROOT/compose/.env"
 
 usage() {
   cat <<'EOF'
-Atualiza apenas os serviços já implantados cuja imagem mudou e remove lixo sem uso.
+Atualiza serviços implantados que mudaram; recupera o rclone com rebuild limpo se estiver unhealthy.
 
 Uso:
   scripts/update-containers.sh [--yes]
@@ -93,13 +93,64 @@ fi
 echo "Baixando imagens remotas atualizadas..."
 compose pull --ignore-buildable --policy always
 
-echo "Reconstruindo imagens locais..."
-compose build --pull
+RCLONE_RECOVERY=0
+RCLONE_CONTAINER=$(compose ps --all --quiet rclone-biblioteca | head -n 1)
+if [ -n "$RCLONE_CONTAINER" ]; then
+  RCLONE_STATE=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$RCLONE_CONTAINER")
+  case "$RCLONE_STATE" in
+    "running unhealthy"|exited\ *|dead\ *|restarting\ *)
+      RCLONE_RECOVERY=1
+      ;;
+  esac
+fi
 
-echo "Aplicando atualizações de imagem e configuração aos serviços implantados..."
-# Sem --force-recreate: o Compose compara imagem e configuração efetiva
-# (incluindo variáveis do .env) e recria somente os serviços que mudaram.
-compose up -d --remove-orphans --wait --wait-timeout 180 $DEPLOYED_SERVICES
+if [ "$RCLONE_RECOVERY" -eq 1 ]; then
+  echo "rclone-biblioteca está $RCLONE_STATE; reconstruindo sem cache..."
+  compose build --pull --no-cache rclone-biblioteca
+
+  RCLONE_MOUNT_PATH=$(compose config --format json | python3 -c \
+    'import json,sys; d=json.load(sys.stdin); v=d["services"].get("rclone-biblioteca",{}).get("volumes",[]); print(next((x["source"] for x in v if x.get("target")=="/media/onedrive"), ""))')
+  if [ -n "$RCLONE_MOUNT_PATH" ] && command -v findmnt >/dev/null 2>&1 && command -v fusermount3 >/dev/null 2>&1; then
+    MOUNT_TYPE=$(findmnt -rn --mountpoint "$RCLONE_MOUNT_PATH" -o FSTYPE 2>/dev/null || true)
+    case "$MOUNT_TYPE" in
+      fuse|fuse.*)
+        echo "Desmontando mount FUSE preso em $RCLONE_MOUNT_PATH..."
+        fusermount3 -uz "$RCLONE_MOUNT_PATH"
+        ;;
+    esac
+  fi
+
+  case " $DEPLOYED_SERVICES " in
+    *" jellyfin "*)
+      echo "Recriando rclone-biblioteca e Jellyfin; aguardando o mount ficar saudável..."
+      compose up -d --force-recreate --wait --wait-timeout 180 rclone-biblioteca jellyfin
+      ;;
+    *)
+      echo "Recriando rclone-biblioteca e aguardando o mount ficar saudável..."
+      compose up -d --force-recreate --wait --wait-timeout 180 rclone-biblioteca
+      ;;
+  esac
+
+  REMAINING_SERVICES=
+  for service in $DEPLOYED_SERVICES; do
+    case "$service" in
+      rclone-biblioteca|jellyfin) ;;
+      *) REMAINING_SERVICES="$REMAINING_SERVICES $service" ;;
+    esac
+  done
+  if [ -n "$REMAINING_SERVICES" ]; then
+    echo "Aplicando atualizações restantes; o Compose só recria o que mudou..."
+    compose up -d --remove-orphans --wait --wait-timeout 180 $REMAINING_SERVICES
+  fi
+else
+  echo "Reconstruindo imagens locais com cache..."
+  compose build --pull
+
+  echo "Aplicando atualizações de imagem e configuração aos serviços implantados..."
+  # Sem --force-recreate: o Compose compara imagem e configuração efetiva
+  # (incluindo variáveis do .env) e recria somente os serviços que mudaram.
+  compose up -d --remove-orphans --wait --wait-timeout 180 $DEPLOYED_SERVICES
+fi
 
 echo "Removendo imagens dangling e cache de build sem uso..."
 docker system prune --force
