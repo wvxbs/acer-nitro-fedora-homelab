@@ -105,7 +105,16 @@ if [ -n "$RCLONE_CONTAINER" ]; then
 fi
 
 if [ "$RCLONE_RECOVERY" -eq 1 ]; then
-  echo "rclone-biblioteca está $RCLONE_STATE; reconstruindo sem cache..."
+  echo "rclone-biblioteca está $RCLONE_STATE; parando consumidores e o mount antes do rebuild..."
+  case " $DEPLOYED_SERVICES " in
+    *" jellyfin "*)
+      echo "Parando Jellyfin para liberar o bind mount..."
+      compose stop jellyfin
+      ;;
+  esac
+  compose stop rclone-biblioteca
+
+  echo "Reconstruindo rclone-biblioteca sem cache..."
   compose build --pull --no-cache rclone-biblioteca
 
   RCLONE_MOUNT_PATH=$(compose config --format json | python3 -c \
@@ -146,14 +155,13 @@ if [ "$RCLONE_RECOVERY" -eq 1 ]; then
     exit 1
   fi
 
+  echo "Subindo rclone-biblioteca e aguardando o mount ficar saudável..."
+  compose up -d --force-recreate --wait --wait-timeout 180 rclone-biblioteca
+
   case " $DEPLOYED_SERVICES " in
     *" jellyfin "*)
-      echo "Recriando rclone-biblioteca e Jellyfin; aguardando o mount ficar saudável..."
-      compose up -d --force-recreate --wait --wait-timeout 180 rclone-biblioteca jellyfin
-      ;;
-    *)
-      echo "Recriando rclone-biblioteca e aguardando o mount ficar saudável..."
-      compose up -d --force-recreate --wait --wait-timeout 180 rclone-biblioteca
+      echo "Rclone saudável; subindo Jellyfin..."
+      compose up -d --force-recreate --wait --wait-timeout 180 jellyfin
       ;;
   esac
 

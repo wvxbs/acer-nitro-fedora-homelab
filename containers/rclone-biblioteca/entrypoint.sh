@@ -44,6 +44,7 @@ exec rclone \
   --config "$RCLONE_CONFIG" \
   mount "${RCLONE_REMOTE_NAME}:${ONEDRIVE_PATH}" "$RCLONE_MOUNT_PATH" \
   --read-only \
+  --allow-non-empty \
   --allow-other \
   --uid 1000 --gid 1000 --umask 000 \
   --dir-cache-time "$RCLONE_DIR_CACHE_TIME" \
