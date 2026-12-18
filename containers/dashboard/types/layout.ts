@@ -87,6 +87,7 @@ export interface DashboardService {
 }
 
 export interface TimeMachineVolumeConfig {
+    hostId: string;
     id: string;
     name: string;
     path: string;

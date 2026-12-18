@@ -13,6 +13,7 @@ const ACTIVITY_THRESHOLD = 64 * 1024;
 
 interface BackupCardProps extends VolumeCardProps {
     hostId: string;
+    volumeId: string;
 }
 
 function formatRate(bytes: number | null | undefined): string {
@@ -25,6 +26,7 @@ function formatPercent(percent: number | null | undefined): string {
 
 export default function BackupCard({
     hostId,
+    volumeId,
     id,
     name,
     description,
@@ -32,7 +34,7 @@ export default function BackupCard({
     filesystem,
     ...cardProps
 }: BackupCardProps) {
-    const tm = useTimeMachineMetrics(hostId, id ?? "");
+    const tm = useTimeMachineMetrics(hostId, volumeId);
     const { t, format } = useLanguage();
     const io = disk?.io;
 

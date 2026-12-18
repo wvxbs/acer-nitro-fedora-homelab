@@ -43,6 +43,8 @@ function findDiskForPath(
     disk?: DiskMetrics;
     filesystem?: DiskFilesystem;
 } {
+    if (!targetPath) return {};
+
     let bestMatch: {
         disk: DiskMetrics;
         filesystem: DiskFilesystem;
@@ -272,22 +274,41 @@ function MonitoringContent() {
         );
     }
 
+    const configuredVolumes = config.timeMachineVolumes ?? [];
+
     const cards = hosts.flatMap((host: HostMetrics) => {
         const disks = host.disks ?? {};
-
         const diskNames = Object.keys(disks);
 
-        const volumes = config.timeMachineVolumes
-            .filter(volume =>
-                Object.prototype.hasOwnProperty.call(
-                    host.timeMachine ?? {},
-                    volume.id,
-                ),
+        // Somente volumes configurados para este host.
+        const hostVolumes = configuredVolumes.filter(
+            volume => volume.hostId === host.id,
+        );
+
+        // O agente determina quais volumes estão efetivamente disponíveis.
+        const receivedVolumes = host.timeMachine ?? {};
+
+        const volumes = Object.entries(receivedVolumes)
+            .filter(([volumeId]) =>
+                hostVolumes.some(volume => volume.id === volumeId),
             )
-            .map(volume => ({
-                ...volume,
-                ...findDiskForPath(disks, volume.path),
-            }));
+            .map(([volumeId]) => {
+                const configured = hostVolumes.find(
+                    volume => volume.id === volumeId,
+                );
+
+                const path =
+                    configured?.path ??
+                    receivedVolumes[volumeId]?.path ??
+                    "";
+
+                return {
+                    id: volumeId,
+                    name: configured?.name ?? volumeId,
+                    description: configured?.description ?? "",
+                    ...findDiskForPath(disks, path),
+                };
+            });
 
         return [
             <CpuCard
@@ -312,6 +333,7 @@ function MonitoringContent() {
                 <BackupCard
                     key={`backup-${host.id}-${volume.id}`}
                     id={`backup-${host.id}-${volume.id}`}
+                    volumeId={volume.id}
                     hostId={host.id}
                     name={volume.name}
                     description={volume.description}
