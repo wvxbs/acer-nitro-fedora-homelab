@@ -18,7 +18,7 @@ def load_project_environment():
     if not env_file.is_file():
         return
 
-    managed_keys = {"HOST_METRICS_TOKEN"}
+    managed_keys = {"HOST_METRICS_TOKEN", "HOST_METRICS_TIME_MACHINE_ENABLED"}
     for index in (1, 2):
         suffix = str(index)
         managed_keys.update({
@@ -52,14 +52,24 @@ RAPL = Path("/sys/class/powercap/intel-rapl:0")
 SYS_BLOCK = Path("/sys/block")
 SYS_CPU = Path("/sys/devices/system/cpu")
 
-TIME_MACHINE_VOLUMES = {
-    os.environ.get("NITRO_TIME_MACHINE_ID_1", "backup-1"): Path(
-        os.environ.get("NITRO_TIME_MACHINE_PATH_1", "/srv/backups/time-machine/backup-1")
-    ),
-    os.environ.get("NITRO_TIME_MACHINE_ID_2", "backup-2"): Path(
-        os.environ.get("NITRO_TIME_MACHINE_PATH_2", "/srv/backups/time-machine/backup-2")
-    ),
-}
+# Time Machine e opcional por maquina.
+# Para desativar: HOST_METRICS_TIME_MACHINE_ENABLED=false
+TIME_MACHINE_ENABLED = os.environ.get(
+    "HOST_METRICS_TIME_MACHINE_ENABLED", "true"
+).strip().lower() in ("1", "true", "yes", "on")
+
+TIME_MACHINE_VOLUMES = (
+    {
+        os.environ.get("NITRO_TIME_MACHINE_ID_1", "backup-1"): Path(
+            os.environ.get("NITRO_TIME_MACHINE_PATH_1", "/srv/backups/time-machine/backup-1")
+        ),
+        os.environ.get("NITRO_TIME_MACHINE_ID_2", "backup-2"): Path(
+            os.environ.get("NITRO_TIME_MACHINE_PATH_2", "/srv/backups/time-machine/backup-2")
+        ),
+    }
+    if TIME_MACHINE_ENABLED
+    else {}
+)
 
 TM_WRITE_THRESHOLD_BPS = 64 * 1024
 TM_IDLE_GRACE_SEC = 8.0
@@ -1287,9 +1297,14 @@ def slow_collector():
         temperature, temp_err = cpu_temperature()
         temp_dur = (time.monotonic() - t0) * 1000.0
 
-        # 2. GPU NVIDIA
+        # 2. GPU NVIDIA (opcional; nao gera erro em maquinas sem NVIDIA)
         t0 = time.monotonic()
-        gpu, gpu_err = gpu_info()
+        has_nvidia = shutil.which("nvidia-smi") is not None
+        if has_nvidia:
+            gpu, gpu_err = gpu_info()
+        else:
+            gpu = {key: None for key in metrics_cache["gpu"]}
+            gpu_err = None
         gpu_dur = (time.monotonic() - t0) * 1000.0
 
         # 3. Disks Discovery + Filesystems + SMART + Time Machine
@@ -1325,12 +1340,20 @@ def slow_collector():
             )
 
             metrics_cache["gpu"] = gpu
-            record_group_diag(
-                "gpu",
-                success=(gpu_err is None),
-                duration_ms=gpu_dur,
-                error=gpu_err,
-            )
+            if has_nvidia:
+                record_group_diag(
+                    "gpu",
+                    success=(gpu_err is None),
+                    duration_ms=gpu_dur,
+                    error=gpu_err,
+                )
+            else:
+                gpu_diag = metrics_cache["agent"]["groups"]["gpu"]
+                gpu_diag["status"] = "unsupported"
+                gpu_diag["lastAttemptAt"] = time.time()
+                gpu_diag["lastDurationMs"] = round(gpu_dur, 2)
+                gpu_diag["lastError"] = None
+                gpu_diag["consecutiveFailures"] = 0
 
             if disk_disc_err is None:
                 for name, info in disk_updates.items():
