@@ -9,10 +9,11 @@ import Pill from "@/components/ui/Pill";
 import { formatBytes, formatMetricValue } from "@/lib/format";
 
 export default function DiskCard({
+    hostId,
     name,
     ...cardProps
 }: DiskCardProps) {
-    const disk = useDiskMetrics(name);
+    const disk = useDiskMetrics(hostId, name);
     const { t, format } = useLanguage();
 
     if (!disk) return null;
@@ -423,7 +424,7 @@ export default function DiskCard({
     return (
         <Card
             {...cardProps}
-            id={cardProps.id ?? `disk-${disk.name}`}
+            id={cardProps.id ?? `disk-${hostId}-${disk.name}`}
             title={disk.name.toUpperCase()}
             subtitle={`${disk.model || disk.type} · ${disk.type}`}
             basicContent={basicContent}

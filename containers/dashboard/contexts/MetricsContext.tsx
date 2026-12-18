@@ -9,32 +9,22 @@ import {
     type ReactNode,
 } from "react";
 
-import type { MetricsProps } from "@/types/metrics";
+import type {
+    HostMetrics,
+    MetricsResponse,
+    AgentGroupMetrics,
+    AgentMetrics,
+    AgentTimestamp,
+    CpuMetricsData,
+    GpuMetricsData,
+    NetworkMetrics,
+    RamMetricsData,
+    DiskMetrics,
+    TimeMachineVolumeInfo,
+} from "@/types/metrics";
 
-type CpuData = MetricsProps["cpu"];
-type RamData = MetricsProps["ram"];
-type GpuData = MetricsProps["gpu"];
-type NetworkData = MetricsProps["network"];
-type DiskData = MetricsProps["disks"][string];
-type AgentData = NonNullable<MetricsProps["agent"]>;
-type AgentGroupName = keyof AgentData["groups"];
-type AgentGroupData = AgentData["groups"][AgentGroupName];
-type TimestampData = MetricsProps["timestamp"];
-
-export interface TimeMachineVolumeInfo {
-    path?: string;
-    exists?: boolean;
-    bundleName?: string | null;
-    bandsCount?: number | null;
-    lastSyncAt?: number | null;
-    lastSessionBytes?: number | null;
-    lastSessionEndedAt?: number | null;
-    activeSessionBytes?: number;
-}
-
-type ExtendedMetricsProps = MetricsProps & {
-    timeMachine?: Record<string, TimeMachineVolumeInfo>;
-};
+type AgentGroupName = keyof AgentMetrics["groups"];
+type AgentGroupData = AgentGroupMetrics;
 
 type MetricKey =
     | "cpu"
@@ -44,13 +34,16 @@ type MetricKey =
     | "disks"
     | "disk-list"
     | "time-machine"
-    | "ready"
     | "agent"
     | "timestamp"
     | `agent-group:${AgentGroupName}`
     | `disk:${string}`;
 
 type Listener = () => void;
+
+const EMPTY_HOSTS: HostMetrics[] = [];
+const EMPTY_DISKS: Record<string, DiskMetrics> = {};
+const EMPTY_DISK_NAMES: string[] = [];
 
 const AGENT_GROUPS: AgentGroupName[] = [
     "cpu",
@@ -63,28 +56,44 @@ const AGENT_GROUPS: AgentGroupName[] = [
 ];
 
 function createMetricsStore() {
-    let cpu: CpuData | null = null;
-    let ram: RamData | null = null;
-    let gpu: GpuData | null = null;
-    let network: NetworkData | null = null;
+    let hosts: HostMetrics[] = [];
+    let hostsById = new Map<string, HostMetrics>();
 
-    let disks: Record<string, DiskData> = {};
-    let diskNames: string[] = [];
-
-    let timeMachine: Record<string, TimeMachineVolumeInfo> = {};
-
-    let agent: AgentData | null = null;
-    let timestamp: TimestampData = null;
+    // Cache estável para os nomes dos discos de cada host.
+    let diskNamesByHost = new Map<string, string[]>();
 
     let ready = false;
 
-    const listeners = new Map<MetricKey, Set<Listener>>();
+    const listeners = new Map<string, Set<Listener>>();
 
-    function notify(key: MetricKey) {
+    const HOSTS_KEY = "__hosts__";
+    const READY_KEY = "__ready__";
+
+    function hostMetricKey(
+        hostId: string,
+        key: MetricKey,
+    ) {
+        return `${hostId}\0${key}`;
+    }
+
+    function notify(key: string) {
         listeners.get(key)?.forEach(listener => listener());
     }
 
-    function subscribe(key: MetricKey, listener: Listener) {
+    function notifyHost(hostId: string) {
+        const prefix = `${hostId}\0`;
+
+        for (const [key, group] of listeners) {
+            if (key.startsWith(prefix)) {
+                group.forEach(listener => listener());
+            }
+        }
+    }
+
+    function subscribe(
+        key: string,
+        listener: Listener,
+    ) {
         let group = listeners.get(key);
 
         if (!group) {
@@ -103,41 +112,81 @@ function createMetricsStore() {
         };
     }
 
-    function getSnapshot(key: MetricKey) {
-        switch (key) {
+    function subscribeHost(
+        hostId: string,
+        key: MetricKey,
+        listener: Listener,
+    ) {
+        return subscribe(
+            hostMetricKey(hostId, key),
+            listener,
+        );
+    }
+
+    function getSnapshot(
+        key: string,
+        hostId?: string,
+    ): unknown {
+        if (key === HOSTS_KEY) {
+            return hosts;
+        }
+
+        if (key === READY_KEY) {
+            return ready;
+        }
+
+        if (!hostId) {
+            return null;
+        }
+
+        const host = hostsById.get(hostId);
+
+        if (!host) {
+            switch (key) {
+                case "disk-list":
+                    return EMPTY_DISK_NAMES;
+
+                case "disks":
+                    return EMPTY_DISKS;
+
+                default:
+                    return null;
+            }
+        }
+
+        switch (key as MetricKey) {
             case "cpu":
-                return cpu;
+                return host.cpu;
 
             case "ram":
-                return ram;
+                return host.ram;
 
             case "gpu":
-                return gpu;
+                return host.gpu;
 
             case "network":
-                return network;
+                return host.network;
 
             case "disk-list":
-                return diskNames;
-
-            case "time-machine":
-                return timeMachine;
-
-            case "ready":
-                return ready;
-
-            case "agent":
-                return agent;
-
-            case "timestamp":
-                return timestamp;
+                return diskNamesByHost.get(hostId)
+                    ?? EMPTY_DISK_NAMES;
 
             case "disks":
-                return disks;
+                return host.disks ?? EMPTY_DISKS;
+
+            case "time-machine":
+                return host.timeMachine ?? null;
+
+            case "agent":
+                return host.agent ?? null;
+
+            case "timestamp":
+                return host.timestamp ?? null;
 
             default:
                 if (key.startsWith("disk:")) {
-                    return disks[key.slice(5)] ?? null;
+                    const diskName = key.slice(5);
+                    return host.disks?.[diskName] ?? null;
                 }
 
                 if (key.startsWith("agent-group:")) {
@@ -145,79 +194,68 @@ function createMetricsStore() {
                         "agent-group:".length,
                     ) as AgentGroupName;
 
-                    return agent?.groups?.[group] ?? null;
+                    return host.agent?.groups?.[group] ?? null;
                 }
 
                 return null;
         }
     }
 
-    function setSnapshot(next: ExtendedMetricsProps) {
-        cpu = next.cpu;
-        ram = next.ram;
-        gpu = next.gpu;
-        network = next.network;
+    function setSnapshot(next: MetricsResponse) {
+        const nextHosts = Array.isArray(next.hosts)
+            ? next.hosts
+            : [];
 
-        notify("cpu");
-        notify("ram");
-        notify("gpu");
-        notify("network");
+        const previousIds = new Set(hostsById.keys());
 
-        // Discos
-        const nextDisks = next.disks ?? {};
-        const nextNames = Object.keys(nextDisks);
+        const nextMap = new Map(
+            nextHosts.map(host => [host.id, host]),
+        );
 
-        const namesChanged =
-            diskNames.length !== nextNames.length ||
-            diskNames.some(
-                (name, index) => name !== nextNames[index],
-            );
-
-        const affectedDisks = new Set([
-            ...Object.keys(disks),
-            ...nextNames,
+        const affectedIds = new Set([
+            ...previousIds,
+            ...nextMap.keys(),
         ]);
 
-        disks = nextDisks;
-        notify("disks");
+        // Atualiza o cache de nomes dos discos por host.
+        const nextDiskNames = new Map<string, string[]>();
 
-        if (namesChanged) {
-            diskNames = nextNames;
-            notify("disk-list");
-        }
+        nextHosts.forEach(host => {
+            const names = Object.keys(host.disks ?? {});
 
-        affectedDisks.forEach(name => {
-            notify(`disk:${name}`);
+            nextDiskNames.set(
+                host.id,
+                names.length > 0
+                    ? names
+                    : EMPTY_DISK_NAMES,
+            );
         });
 
-        // Time Machine
-        timeMachine = next.timeMachine ?? {};
-        notify("time-machine");
+        hosts = nextHosts;
+        hostsById = nextMap;
+        diskNamesByHost = nextDiskNames;
 
-        // Diagnóstico do agente
-        agent = next.agent ?? null;
-
-        notify("agent");
-
-        AGENT_GROUPS.forEach(group => {
-            notify(`agent-group:${group}`);
+        // Atualiza os hooks de cada host separadamente.
+        affectedIds.forEach(hostId => {
+            notifyHost(hostId);
         });
 
-        // Timestamp da coleta
-        timestamp = next.timestamp ?? null;
-        notify("timestamp");
+        // Atualiza componentes que listam os hosts.
+        notify(HOSTS_KEY);
 
-        // Estado inicial
         if (!ready) {
             ready = true;
-            notify("ready");
+            notify(READY_KEY);
         }
     }
 
     return {
         subscribe,
+        subscribeHost,
         getSnapshot,
         setSnapshot,
+        HOSTS_KEY,
+        READY_KEY,
     };
 }
 
@@ -248,10 +286,12 @@ export function MetricsProvider({
                 });
 
                 if (!response.ok) {
-                    throw new Error("Metrics unavailable");
+                    throw new Error(
+                        `Metrics unavailable: HTTP ${response.status}`,
+                    );
                 }
 
-                const next = await response.json() as ExtendedMetricsProps;
+                const next = await response.json() as MetricsResponse;
 
                 if (active) {
                     store.setSnapshot(next);
@@ -305,75 +345,111 @@ function useStore() {
     return store;
 }
 
-function useMetric<T>(key: MetricKey): T | null {
+function useMetric<T>(
+    hostId: string,
+    key: MetricKey,
+): T | null {
     const store = useStore();
 
     return useSyncExternalStore(
-        listener => store.subscribe(key, listener),
-        () => store.getSnapshot(key) as T | null,
+        listener => store.subscribeHost(hostId, key, listener),
+        () => store.getSnapshot(key, hostId) as T | null,
         () => null,
     );
 }
 
-// Métricas operacionais
+/** Lista de hosts disponíveis. */
+export function useHostsMetrics(): HostMetrics[] {
+    const store = useStore();
 
-export function useCpuMetrics() {
-    return useMetric<CpuData>("cpu");
+    return useSyncExternalStore(
+        listener => store.subscribe(store.HOSTS_KEY, listener),
+        () => store.getSnapshot(store.HOSTS_KEY) as HostMetrics[],
+        () => EMPTY_HOSTS,
+    );
 }
 
-export function useRamMetrics() {
-    return useMetric<RamData>("ram");
+/** Métricas operacionais por host. */
+
+export function useCpuMetrics(hostId: string) {
+    return useMetric<CpuMetricsData>(hostId, "cpu");
 }
 
-export function useGpuMetrics() {
-    return useMetric<GpuData>("gpu");
+export function useRamMetrics(hostId: string) {
+    return useMetric<RamMetricsData>(hostId, "ram");
 }
 
-export function useNetworkMetrics() {
-    return useMetric<NetworkData>("network");
+export function useGpuMetrics(hostId: string) {
+    return useMetric<GpuMetricsData>(hostId, "gpu");
 }
 
-export function useDiskNames() {
-    return useMetric<string[]>("disk-list") ?? [];
+export function useNetworkMetrics(hostId: string) {
+    return useMetric<NetworkMetrics>(hostId, "network");
 }
 
-export function useDiskMetrics(name: string) {
-    return useMetric<DiskData>(`disk:${name}`);
+export function useDiskNames(hostId: string): string[] {
+    return useMetric<string[]>(hostId, "disk-list")
+        ?? EMPTY_DISK_NAMES;
 }
 
-export function useDisksMetrics() {
-    return useMetric<Record<string, DiskData>>("disks") ?? {};
+export function useDiskMetrics(
+    hostId: string,
+    name: string,
+) {
+    return useMetric<DiskMetrics>(
+        hostId,
+        `disk:${name}`,
+    );
 }
 
-export function useTimeMachineMetrics(volumeId: string) {
-    const all = useMetric<Record<string, TimeMachineVolumeInfo>>("time-machine");
+export function useDisksMetrics(hostId: string) {
+    return useMetric<Record<string, DiskMetrics>>(
+        hostId,
+        "disks",
+    ) ?? EMPTY_DISKS;
+}
+
+export function useTimeMachineMetrics(
+    hostId: string,
+    volumeId: string,
+): TimeMachineVolumeInfo | null {
+    const all = useMetric<
+        Record<string, TimeMachineVolumeInfo>
+    >(hostId, "time-machine");
+
     return all?.[volumeId] ?? null;
 }
 
-// Diagnóstico do agente
+/** Diagnóstico do agente por host. */
 
-export function useAgentMetrics() {
-    return useMetric<AgentData>("agent");
+export function useAgentMetrics(hostId: string) {
+    return useMetric<AgentMetrics>(hostId, "agent");
 }
 
-export function useAgentGroupMetrics(group: AgentGroupName) {
-    return useMetric<AgentGroupData>(`agent-group:${group}`);
+export function useAgentGroupMetrics(
+    hostId: string,
+    group: AgentGroupName,
+) {
+    return useMetric<AgentGroupData>(
+        hostId,
+        `agent-group:${group}`,
+    );
 }
 
-// Timestamp da coleta
+/** Timestamp da coleta por host. */
 
-export function useMetricsTimestamp() {
-    return useMetric<TimestampData>("timestamp");
+export function useMetricsTimestamp(hostId: string) {
+    return useMetric<AgentTimestamp>(hostId, "timestamp");
 }
 
-// Estado de inicialização
+/** Estado global de inicialização. */
 
 export function useMetricsReady() {
     const store = useStore();
 
     return useSyncExternalStore(
-        listener => store.subscribe("ready", listener),
-        () => store.getSnapshot("ready") as boolean,
+        listener => store.subscribe(store.READY_KEY, listener),
+        () => store.getSnapshot(store.READY_KEY) as boolean,
         () => false,
     );
 }

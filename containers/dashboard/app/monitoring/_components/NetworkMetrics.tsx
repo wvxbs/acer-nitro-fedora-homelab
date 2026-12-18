@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo } from "react";
@@ -10,6 +11,10 @@ import Metric from "@/components/metrics/Metric";
 import { useNetworkMetrics } from "@/contexts/MetricsContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatBytes } from "@/lib/format";
+
+interface NetworkMetricsProps extends CardProps {
+    hostId: string;
+}
 
 function formatBitrate(
     bytesPerSec: number | null | undefined,
@@ -48,8 +53,11 @@ function formatLinkSpeed(
     return `${speedMbps} Mbps`;
 }
 
-export default function NetworkMetrics(cardProps: CardProps) {
-    const network = useNetworkMetrics();
+export default function NetworkMetrics({
+    hostId,
+    ...cardProps
+}: NetworkMetricsProps) {
+    const network = useNetworkMetrics(hostId);
     const { t } = useLanguage();
 
     const chartSeries = useMemo(
@@ -176,7 +184,7 @@ export default function NetworkMetrics(cardProps: CardProps) {
     return (
         <Card
             {...cardProps}
-            id={cardProps.id ?? "network"}
+            id={cardProps.id ?? `network-${hostId}`}
             title={t.monitoring.network.title}
             subtitle={t.monitoring.network.subtitle}
             basicContent={basicContent}

@@ -2,7 +2,11 @@
 "use client";
 
 import type { CardProps } from "@/types/layout";
-import type { DiskMetrics, DiskFilesystem } from "@/types/metrics";
+import type {
+    DiskMetrics,
+    DiskFilesystem,
+    HostMetrics,
+} from "@/types/metrics";
 
 import Card from "@/components/ui/Card";
 import CardContainer from "@/components/layout/CardContainer";
@@ -20,15 +24,16 @@ import {
     formatGigabytesFromBytes,
     formatMetricValue,
 } from "@/lib/format";
+
 import {
     MetricsProvider,
-    useDiskNames,
-    useDisksMetrics,
+    useHostsMetrics,
     useMetricsReady,
     useCpuMetrics,
     useRamMetrics,
     useGpuMetrics,
 } from "@/contexts/MetricsContext";
+
 import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
 
 function findDiskForPath(
@@ -73,30 +78,40 @@ function findDiskForPath(
     return bestMatch ?? {};
 }
 
-function CpuCard(cardProps: CardProps) {
-    const cpu = useCpuMetrics();
-    const ram = useRamMetrics();
+interface HostCardProps extends CardProps {
+    hostId: string;
+}
+
+function CpuCard({ hostId, ...cardProps }: HostCardProps) {
+    const cpu = useCpuMetrics(hostId);
+    const ram = useRamMetrics(hostId);
     const { t } = useLanguage();
 
     if (!cpu || !ram) return null;
 
     const basicContent = (
         <div className="grid min-w-0 grid-cols-2 gap-3 text-sm font-semibold tabular-nums">
-            <Metric label={t.monitoring.cpu.title} value={formatMetricValue(cpu.percent, "%")} />
-            <Metric label={t.monitoring.cpu.ramLabel} value={formatMetricValue(ram.percent, "%")} />
+            <Metric
+                label={t.monitoring.cpu.title}
+                value={formatMetricValue(cpu.percent, "%")}
+            />
+            <Metric
+                label={t.monitoring.cpu.ramLabel}
+                value={formatMetricValue(ram.percent, "%")}
+            />
         </div>
     );
 
     const expandedContent = (
         <div className="flex min-w-0 flex-col gap-5">
-            <CpuMetrics />
+            <CpuMetrics hostId={hostId} />
         </div>
     );
 
     return (
         <Card
             {...cardProps}
-            id={cardProps.id ?? "cpu"}
+            id={cardProps.id ?? `cpu-${hostId}`}
             title={t.monitoring.cpu.title}
             subtitle={t.monitoring.cpu.subtitle}
             basicContent={basicContent}
@@ -139,8 +154,8 @@ function CpuCard(cardProps: CardProps) {
     );
 }
 
-function GpuCard(cardProps: CardProps) {
-    const gpu = useGpuMetrics();
+function GpuCard({ hostId, ...cardProps }: HostCardProps) {
+    const gpu = useGpuMetrics(hostId);
     const { t } = useLanguage();
 
     if (!gpu) return null;
@@ -154,21 +169,27 @@ function GpuCard(cardProps: CardProps) {
 
     const basicContent = (
         <div className="grid min-w-0 grid-cols-2 gap-3 text-sm font-semibold tabular-nums">
-            <Metric label={t.monitoring.gpu.title} value={formatMetricValue(gpu.utilPercent, "%")} />
-            <Metric label={t.monitoring.gpu.vramLabel} value={formatMetricValue(vramPercent, "%")} />
+            <Metric
+                label={t.monitoring.gpu.title}
+                value={formatMetricValue(gpu.utilPercent, "%")}
+            />
+            <Metric
+                label={t.monitoring.gpu.vramLabel}
+                value={formatMetricValue(vramPercent, "%")}
+            />
         </div>
     );
 
     const expandedContent = (
         <div className="flex min-w-0 flex-col gap-5">
-            <GpuMetrics />
+            <GpuMetrics hostId={hostId} />
         </div>
     );
 
     return (
         <Card
             {...cardProps}
-            id={cardProps.id ?? "gpu"}
+            id={cardProps.id ?? `gpu-${hostId}`}
             title={t.monitoring.gpu.title}
             subtitle={t.monitoring.gpu.subtitle}
             basicContent={basicContent}
@@ -221,8 +242,7 @@ export default function Monitoring() {
 
 function MonitoringContent() {
     const ready = useMetricsReady();
-    const diskNames = useDiskNames();
-    const disks = useDisksMetrics();
+    const hosts = useHostsMetrics();
     const { t } = useLanguage();
     const config = useDashboardConfig();
 
@@ -239,38 +259,82 @@ function MonitoringContent() {
         );
     }
 
-    const volumes = config.timeMachineVolumes.map((volume) => ({
-        ...volume,
-        ...findDiskForPath(disks, volume.path),
-    }));
+    if (hosts.length === 0) {
+        return (
+            <div className="
+                mx-auto rounded-xl
+                p-6 text-sm
+                text-neutral-500
+                dark:text-zinc-400
+            ">
+                {t.monitoring.waitingTelemetry}
+            </div>
+        );
+    }
+
+    const cards = hosts.flatMap((host: HostMetrics) => {
+        const disks = host.disks ?? {};
+
+        const diskNames = Object.keys(disks);
+
+        const volumes = config.timeMachineVolumes
+            .filter(volume =>
+                Object.prototype.hasOwnProperty.call(
+                    host.timeMachine ?? {},
+                    volume.id,
+                ),
+            )
+            .map(volume => ({
+                ...volume,
+                ...findDiskForPath(disks, volume.path),
+            }));
+
+        return [
+            <CpuCard
+                key={`cpu-${host.id}`}
+                id={`cpu-${host.id}`}
+                hostId={host.id}
+            />,
+
+            <GpuCard
+                key={`gpu-${host.id}`}
+                id={`gpu-${host.id}`}
+                hostId={host.id}
+            />,
+
+            <NetworkMetrics
+                key={`network-${host.id}`}
+                id={`network-${host.id}`}
+                hostId={host.id}
+            />,
+
+            ...volumes.map(volume => (
+                <BackupCard
+                    key={`backup-${host.id}-${volume.id}`}
+                    id={`backup-${host.id}-${volume.id}`}
+                    hostId={host.id}
+                    name={volume.name}
+                    description={volume.description}
+                    disk={volume.disk}
+                    filesystem={volume.filesystem}
+                />
+            )),
+
+            ...diskNames.map(name => (
+                <DiskCard
+                    key={`disk-${host.id}-${name}`}
+                    id={`disk-${host.id}-${name}`}
+                    hostId={host.id}
+                    name={name}
+                />
+            )),
+        ];
+    });
 
     return (
         <div className="w-full">
             <CardContainer page="monitoring">
-                <CpuCard id="cpu" />
-
-                <GpuCard id="gpu" />
-
-                <NetworkMetrics id="network" />
-
-                {volumes.map((volume) => (
-                    <BackupCard
-                        key={volume.id}
-                        id={volume.id}
-                        name={volume.name}
-                        description={volume.description}
-                        disk={volume.disk}
-                        filesystem={volume.filesystem}
-                    />
-                ))}
-
-                {diskNames.map((name) => (
-                    <DiskCard
-                        key={name}
-                        id={`disk-${name}`}
-                        name={name}
-                    />
-                ))}
+                {cards}
             </CardContainer>
         </div>
     );

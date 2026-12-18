@@ -10,8 +10,12 @@ import {
 
 import { useGpuMetrics } from "@/contexts/MetricsContext";
 
-export default function GpuMetrics() {
-    const gpu = useGpuMetrics();
+interface GpuMetricsProps {
+    hostId: string;
+}
+
+export default function GpuMetrics({ hostId }: GpuMetricsProps) {
+    const gpu = useGpuMetrics(hostId);
     const { t } = useLanguage();
 
     if (!gpu) return null;

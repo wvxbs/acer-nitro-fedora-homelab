@@ -13,12 +13,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
+# --------------------------------------------------
+# ENVIRONMENT
+# --------------------------------------------------
+
 def load_project_environment():
     env_file = Path(__file__).resolve().parents[1] / "compose" / ".env"
+
     if not env_file.is_file():
         return
 
-    managed_keys = {"HOST_METRICS_TOKEN", "HOST_METRICS_TIME_MACHINE_ENABLED"}
+    managed_keys = {
+        "HOST_METRICS_TOKEN",
+        "HOST_METRICS_GPU_ENABLED",
+        "HOST_METRICS_TIME_MACHINE_ENABLED",
+        "HOST_METRICS_CPU_TEMPERATURE_ENABLED",
+        "HOST_METRICS_DISK_SMART_ENABLED",
+    }
+
     for index in (1, 2):
         suffix = str(index)
         managed_keys.update({
@@ -28,13 +40,16 @@ def load_project_environment():
 
     for line in env_file.read_text(encoding="utf-8").splitlines():
         line = line.strip()
+
         if not line or line.startswith("#"):
             continue
+
         if line.startswith("export "):
             line = line[7:].lstrip()
 
         key, separator, raw_value = line.partition("=")
         key = key.strip()
+
         if not separator or key not in managed_keys or key in os.environ:
             continue
 
@@ -42,29 +57,52 @@ def load_project_environment():
             parts = shlex.split(raw_value, comments=True, posix=True)
         except ValueError:
             continue
+
         os.environ[key] = parts[0] if parts else ""
+
+
+def env_enabled(name, default=False):
+    value = os.environ.get(name)
+
+    if value is None:
+        return default
+
+    return value.strip().lower() in ("1", "true", "yes", "on")
 
 
 load_project_environment()
 
 TOKEN = os.environ["HOST_METRICS_TOKEN"]
+
+GPU_ENABLED = env_enabled("HOST_METRICS_GPU_ENABLED")
+TIME_MACHINE_ENABLED = env_enabled("HOST_METRICS_TIME_MACHINE_ENABLED", True)
+CPU_TEMPERATURE_ENABLED = env_enabled(
+    "HOST_METRICS_CPU_TEMPERATURE_ENABLED", True
+)
+DISK_SMART_ENABLED = env_enabled("HOST_METRICS_DISK_SMART_ENABLED", True)
+
 RAPL = Path("/sys/class/powercap/intel-rapl:0")
 SYS_BLOCK = Path("/sys/block")
 SYS_CPU = Path("/sys/devices/system/cpu")
 
-# Time Machine e opcional por maquina.
-# Para desativar: HOST_METRICS_TIME_MACHINE_ENABLED=false
-TIME_MACHINE_ENABLED = os.environ.get(
-    "HOST_METRICS_TIME_MACHINE_ENABLED", "true"
-).strip().lower() in ("1", "true", "yes", "on")
+
+# --------------------------------------------------
+# TIME MACHINE CONFIGURATION
+# --------------------------------------------------
 
 TIME_MACHINE_VOLUMES = (
     {
         os.environ.get("NITRO_TIME_MACHINE_ID_1", "backup-1"): Path(
-            os.environ.get("NITRO_TIME_MACHINE_PATH_1", "/srv/backups/time-machine/backup-1")
+            os.environ.get(
+                "NITRO_TIME_MACHINE_PATH_1",
+                "/srv/backups/time-machine/backup-1",
+            )
         ),
         os.environ.get("NITRO_TIME_MACHINE_ID_2", "backup-2"): Path(
-            os.environ.get("NITRO_TIME_MACHINE_PATH_2", "/srv/backups/time-machine/backup-2")
+            os.environ.get(
+                "NITRO_TIME_MACHINE_PATH_2",
+                "/srv/backups/time-machine/backup-2",
+            )
         ),
     }
     if TIME_MACHINE_ENABLED
@@ -96,6 +134,10 @@ tm_sessions = {
 
 cache_lock = threading.Lock()
 
+
+# --------------------------------------------------
+# METRICS CACHE
+# --------------------------------------------------
 
 def _new_group_diag(expected_interval):
     return {
@@ -133,6 +175,7 @@ metrics_cache = {
         "totalBytes": None,
         "percent": None,
     },
+    "gpuAvailable": GPU_ENABLED,
     "gpu": {
         "utilPercent": None,
         "temperatureC": None,
@@ -187,6 +230,7 @@ metrics_cache = {
 def record_group_diag(group, success, duration_ms, error=None, partial=False):
     now = time.time()
     diag = metrics_cache["agent"]["groups"][group]
+
     diag["lastAttemptAt"] = now
     diag["lastDurationMs"] = round(duration_ms, 2)
 
@@ -194,15 +238,33 @@ def record_group_diag(group, success, duration_ms, error=None, partial=False):
         diag["lastSuccessAt"] = now
         diag["consecutiveFailures"] = 0
         diag["status"] = "degraded" if partial else "ok"
+
         if error:
             diag["lastError"] = error
             diag["lastErrorAt"] = now
+        else:
+            diag["lastError"] = None
+            diag["lastErrorAt"] = None
     else:
         diag["consecutiveFailures"] += 1
         diag["status"] = "error"
         diag["lastError"] = error or "Collection failed"
         diag["lastErrorAt"] = now
 
+
+def set_group_disabled(group):
+    diag = metrics_cache["agent"]["groups"][group]
+    diag["status"] = "disabled"
+    diag["lastAttemptAt"] = None
+    diag["lastDurationMs"] = None
+    diag["lastError"] = None
+    diag["lastErrorAt"] = None
+    diag["consecutiveFailures"] = 0
+
+
+# --------------------------------------------------
+# COMMAND EXECUTION
+# --------------------------------------------------
 
 def command(args, timeout=5):
     try:
@@ -213,10 +275,16 @@ def command(args, timeout=5):
             timeout=timeout,
             check=False,
         )
-        return result.stdout.strip(), result.stderr.strip(), result.returncode
+
+        return (
+            result.stdout.strip(),
+            result.stderr.strip(),
+            result.returncode,
+        )
 
     except subprocess.TimeoutExpired:
         return "", f"Command timed out after {timeout}s: {args[0]}", -1
+
     except OSError as exc:
         return "", f"Command error ({args[0]}): {exc}", -1
 
@@ -229,34 +297,42 @@ def _parse_stat_line(fields):
     values = [int(v) for v in fields[1:]]
     idle = values[3] + (values[4] if len(values) > 4 else 0)
     total = sum(values)
+
     return total, idle
 
 
 def _read_cpufreq_khz(cpu_dir, filenames):
     for name in filenames:
         path = cpu_dir / "cpufreq" / name
+
         try:
             if path.exists():
                 return round(int(path.read_text().strip()) / 1000.0, 1)
+
         except (OSError, ValueError):
             continue
+
     return None
 
 
 def _fallback_cpuinfo_mhz():
     freqs = {}
     current_core = None
+
     try:
         with open("/proc/cpuinfo") as f:
             for line in f:
                 if line.startswith("processor"):
                     _, val = line.split(":", 1)
                     current_core = int(val.strip())
+
                 elif line.startswith("cpu MHz") and current_core is not None:
                     _, val = line.split(":", 1)
                     freqs[current_core] = round(float(val.strip()), 1)
+
     except (OSError, ValueError):
         pass
+
     return freqs
 
 
@@ -272,35 +348,42 @@ def cpu_details():
         with open("/proc/stat") as f:
             for line in f:
                 fields = line.split()
+
                 if not fields:
                     continue
 
                 if fields[0] == "cpu":
                     total, idle = _parse_stat_line(fields)
+
                     if previous_cpu is not None:
                         old_total, old_idle, _ = previous_cpu
                         delta_total = total - old_total
                         delta_idle = idle - old_idle
+
                         if delta_total > 0:
                             total_percent = round(
                                 100.0 * (delta_total - delta_idle) / delta_total,
                                 1,
                             )
+
                     previous_cpu = (total, idle, now)
 
                 elif fields[0].startswith("cpu") and fields[0][3:].isdigit():
                     core_id = int(fields[0][3:])
                     total, idle = _parse_stat_line(fields)
                     prev = previous_cpu_cores.get(core_id)
+
                     if prev is not None:
                         old_total, old_idle = prev
                         delta_total = total - old_total
                         delta_idle = idle - old_idle
+
                         if delta_total > 0:
                             core_percents[core_id] = round(
                                 100.0 * (delta_total - delta_idle) / delta_total,
                                 1,
                             )
+
                     previous_cpu_cores[core_id] = (total, idle)
 
                 elif fields[0] == "procs_blocked" and len(fields) > 1:
@@ -310,10 +393,12 @@ def cpu_details():
         return None, f"/proc/stat read error: {exc}"
 
     core_ids = set(core_percents.keys()) | set(previous_cpu_cores.keys())
+
     try:
         for entry in SYS_CPU.iterdir():
             if entry.name.startswith("cpu") and entry.name[3:].isdigit():
                 core_ids.add(int(entry.name[3:]))
+
     except OSError:
         pass
 
@@ -324,16 +409,26 @@ def cpu_details():
 
     for core_id in sorted(core_ids):
         cpu_dir = SYS_CPU / f"cpu{core_id}"
-        cur_mhz = _read_cpufreq_khz(cpu_dir, ("scaling_cur_freq", "cpuinfo_cur_freq"))
-        max_mhz = _read_cpufreq_khz(cpu_dir, ("cpuinfo_max_freq", "scaling_max_freq"))
+
+        cur_mhz = _read_cpufreq_khz(
+            cpu_dir,
+            ("scaling_cur_freq", "cpuinfo_cur_freq"),
+        )
+
+        max_mhz = _read_cpufreq_khz(
+            cpu_dir,
+            ("cpuinfo_max_freq", "scaling_max_freq"),
+        )
 
         if cur_mhz is None:
             if fallback_freqs is None:
                 fallback_freqs = _fallback_cpuinfo_mhz()
+
             cur_mhz = fallback_freqs.get(core_id)
 
         if cur_mhz is not None:
             cur_freqs.append(cur_mhz)
+
         if max_mhz is not None:
             max_freqs.append(max_mhz)
 
@@ -347,26 +442,38 @@ def cpu_details():
     load_avg = {"1m": None, "5m": None, "15m": None}
     running = None
     threads = None
+
     try:
         parts = Path("/proc/loadavg").read_text().split()
+
         load_avg = {
             "1m": float(parts[0]),
             "5m": float(parts[1]),
             "15m": float(parts[2]),
         }
+
         run_str, total_str = parts[3].split("/", 1)
         running = int(run_str)
         threads = int(total_str)
+
     except (OSError, ValueError, IndexError):
         pass
 
     processes = None
+
     try:
-        processes = sum(1 for name in os.listdir("/proc") if name.isdigit())
+        processes = sum(
+            1 for name in os.listdir("/proc") if name.isdigit()
+        )
+
     except OSError:
         pass
 
-    avg_freq = round(sum(cur_freqs) / len(cur_freqs), 1) if cur_freqs else None
+    avg_freq = (
+        round(sum(cur_freqs) / len(cur_freqs), 1)
+        if cur_freqs else None
+    )
+
     max_freq = max(max_freqs) if max_freqs else None
 
     return {
@@ -422,6 +529,7 @@ def cpu_temperature():
 
     for pattern in patterns:
         match = re.search(pattern, output)
+
         if match:
             return float(match.group(1)), None
 
@@ -474,8 +582,10 @@ def cpu_power():
 def _parse_nv_float(raw):
     if not raw or raw.startswith("["):
         return None
+
     try:
         return float(raw)
+
     except ValueError:
         return None
 
@@ -483,8 +593,10 @@ def _parse_nv_float(raw):
 def _parse_nv_int(raw):
     if not raw or raw.startswith("["):
         return None
+
     try:
         return int(float(raw))
+
     except ValueError:
         return None
 
@@ -492,6 +604,7 @@ def _parse_nv_int(raw):
 def _parse_nv_str(raw):
     if not raw or raw.startswith("["):
         return None
+
     return raw
 
 
@@ -535,12 +648,16 @@ def gpu_info():
 
     try:
         lines = output.splitlines()
+
         if not lines:
             return empty, "nvidia-smi output empty"
 
         values = [v.strip() for v in lines[0].split(",")]
+
         if len(values) < 11:
-            return empty, f"Unexpected nvidia-smi column count: {len(values)}"
+            return empty, (
+                f"Unexpected nvidia-smi column count: {len(values)}"
+            )
 
         parsed = {
             "utilPercent": _parse_nv_float(values[0]),
@@ -586,15 +703,18 @@ def discover_disks():
 
             model = ""
             model_file = device / "device/model"
+
             if model_file.exists():
                 model = model_file.read_text().strip()
 
             serial = ""
             serial_file = device / "device/serial"
+
             if serial_file.exists():
                 serial = serial_file.read_text().strip()
 
             rotational_file = device / "queue/rotational"
+
             rotational = (
                 bool(int(rotational_file.read_text()))
                 if rotational_file.exists()
@@ -710,6 +830,7 @@ def filesystem_info():
 
     try:
         devices = json.loads(output)["blockdevices"]
+
     except (ValueError, KeyError, TypeError):
         return {}
 
@@ -739,10 +860,10 @@ def filesystem_info():
                         "totalBytes": usage.total,
                         "usedBytes": usage.used,
                         "freeBytes": usage.free,
-                        "percent": round(
-                            usage.used / usage.total * 100,
-                            1,
-                        ) if usage.total else None,
+                        "percent": (
+                            round(usage.used / usage.total * 100, 1)
+                            if usage.total else None
+                        ),
                     })
 
                 except OSError:
@@ -761,26 +882,35 @@ def filesystem_info():
 # TIME MACHINE VOLUME INSPECTION
 # --------------------------------------------------
 
-def _latest_mtime_in_dir(target: Path, max_entries: int = 2000) -> float | None:
+def _latest_mtime_in_dir(
+    target: Path,
+    max_entries: int = 2000,
+) -> float | None:
     latest = None
     scanned = 0
 
     try:
         st = target.stat()
         latest = st.st_mtime
+
     except OSError:
         return None
 
     for root, dirs, files in os.walk(target):
         for name in dirs + files:
             scanned += 1
+
             if scanned > max_entries:
                 return latest
+
             entry_path = os.path.join(root, name)
+
             try:
                 mtime = os.lstat(entry_path).st_mtime
+
                 if latest is None or mtime > latest:
                     latest = mtime
+
             except OSError:
                 continue
 
@@ -807,6 +937,7 @@ def inspect_time_machine_volumes():
 
         try:
             entries = list(vol_path.iterdir())
+
         except OSError:
             entries = []
 
@@ -820,28 +951,41 @@ def inspect_time_machine_volumes():
                 key=lambda e: e.stat().st_mtime if e.exists() else 0,
                 reverse=True,
             )
+
             primary = bundles[0]
             bundle_name = primary.name
 
             bands_dir = primary / "bands"
+
             if bands_dir.is_dir():
                 try:
                     band_files = list(bands_dir.iterdir())
                     bands_count = len(band_files)
+
                     for bf in band_files:
                         try:
                             mt = bf.stat().st_mtime
+
                             if last_sync_at is None or mt > last_sync_at:
                                 last_sync_at = mt
+
                         except OSError:
                             continue
+
                 except OSError:
                     pass
 
             if last_sync_at is None:
-                last_sync_at = _latest_mtime_in_dir(primary, max_entries=1000)
+                last_sync_at = _latest_mtime_in_dir(
+                    primary,
+                    max_entries=1000,
+                )
+
         else:
-            last_sync_at = _latest_mtime_in_dir(vol_path, max_entries=1000)
+            last_sync_at = _latest_mtime_in_dir(
+                vol_path,
+                max_entries=1000,
+            )
 
         info[vol_id] = {
             "path": str(vol_path),
@@ -854,7 +998,10 @@ def inspect_time_machine_volumes():
     return info
 
 
-def _find_disk_name_for_path(disks_snapshot: dict, target_path: str) -> str | None:
+def _find_disk_name_for_path(
+    disks_snapshot: dict,
+    target_path: str,
+) -> str | None:
     best_name = None
     best_len = -1
     clean_target = target_path.rstrip("/") or "/"
@@ -862,11 +1009,13 @@ def _find_disk_name_for_path(disks_snapshot: dict, target_path: str) -> str | No
     for disk_name, disk_obj in disks_snapshot.items():
         for fs in disk_obj.get("filesystems") or []:
             mp = (fs.get("mountpoint") or "").rstrip("/") or "/"
+
             matches = (
                 clean_target.startswith("/")
                 if mp == "/"
                 else clean_target == mp or clean_target.startswith(f"{mp}/")
             )
+
             if matches and len(mp) > best_len:
                 best_len = len(mp)
                 best_name = disk_name
@@ -874,28 +1023,44 @@ def _find_disk_name_for_path(disks_snapshot: dict, target_path: str) -> str | No
     return best_name
 
 
-def update_tm_sessions(disks_snapshot: dict, now_mono: float, now_wall: float):
+def update_tm_sessions(
+    disks_snapshot: dict,
+    now_mono: float,
+    now_wall: float,
+):
     for vol_id, vol_path in TIME_MACHINE_VOLUMES.items():
         sess = tm_sessions[vol_id]
-        disk_name = _find_disk_name_for_path(disks_snapshot, str(vol_path))
+
+        disk_name = _find_disk_name_for_path(
+            disks_snapshot,
+            str(vol_path),
+        )
+
         io = (disks_snapshot.get(disk_name) or {}).get("io") or {}
 
         write_bps = io.get("writeBytesPerSec")
         read_bps = io.get("readBytesPerSec")
 
         has_io = write_bps is not None and read_bps is not None
+
         is_active = bool(
             has_io
-            and (write_bps > TM_WRITE_THRESHOLD_BPS or read_bps > TM_WRITE_THRESHOLD_BPS)
+            and (
+                write_bps > TM_WRITE_THRESHOLD_BPS
+                or read_bps > TM_WRITE_THRESHOLD_BPS
+            )
         )
 
         if is_active:
             if not sess["active"]:
                 sess["active"] = True
                 sess["currentBytes"] = 0
+
             if write_bps and write_bps > 0:
                 sess["currentBytes"] += int(write_bps * FAST_INTERVAL)
+
             sess["lastSeenActiveAt"] = now_mono
+
         else:
             if (
                 sess["active"]
@@ -905,6 +1070,7 @@ def update_tm_sessions(disks_snapshot: dict, now_mono: float, now_wall: float):
                 if sess["currentBytes"] > 0:
                     sess["lastBytes"] = sess["currentBytes"]
                     sess["lastEndedAt"] = round(now_wall, 3)
+
                 sess["active"] = False
                 sess["currentBytes"] = 0
 
@@ -912,6 +1078,24 @@ def update_tm_sessions(disks_snapshot: dict, now_mono: float, now_wall: float):
 # --------------------------------------------------
 # SMART INFORMATION
 # --------------------------------------------------
+
+def smart_disabled():
+    return {
+        "available": False,
+        "state": "disabled",
+        "health": None,
+        "temperatureC": None,
+        "powerOnHours": None,
+        "percentageUsed": None,
+        "availableSparePercent": None,
+        "criticalWarning": None,
+        "reallocatedSectors": None,
+        "pendingSectors": None,
+        "uncorrectableSectors": None,
+        "dataUnitsWritten": None,
+        "dataUnitsRead": None,
+    }
+
 
 def smart_info(name):
     output, _, _ = command([
@@ -941,6 +1125,7 @@ def smart_info(name):
 
     try:
         data = json.loads(output)
+
     except (ValueError, TypeError):
         return unavailable
 
@@ -959,6 +1144,7 @@ def smart_info(name):
         }
 
     nvme = data.get("nvme_smart_health_information_log") or {}
+
     ata = (
         data.get("ata_smart_attributes", {}).get("table")
         or []
@@ -1015,13 +1201,16 @@ def smart_info(name):
 
             if match:
                 candidate = int(match.group(1))
+
                 if -20 <= candidate <= 120:
                     temperature = candidate
 
             if temperature is None:
                 raw_value = raw.get("value")
+
                 if isinstance(raw_value, (int, float)):
                     candidate = int(raw_value)
+
                     if -20 <= candidate <= 120:
                         temperature = candidate
 
@@ -1058,6 +1247,10 @@ def smart_info(name):
     return result
 
 
+# --------------------------------------------------
+# NETWORK INFORMATION
+# --------------------------------------------------
+
 def network_info():
     global previous_network
 
@@ -1074,6 +1267,7 @@ def network_info():
 
     try:
         lines = Path("/proc/net/dev").read_text().splitlines()[2:]
+
     except OSError as exc:
         return result, f"/proc/net/dev read error: {exc}"
 
@@ -1088,7 +1282,6 @@ def network_info():
 
             interface = Path("/sys/class/net") / name
 
-            # Somente interfaces físicas
             if not (interface / "device").exists():
                 continue
 
@@ -1102,11 +1295,9 @@ def network_info():
             rx_bytes = int(fields[0])
             tx_bytes = int(fields[8])
 
-            # Tipo da interface
             is_wireless = (interface / "wireless").exists()
             interface_type = "wifi" if is_wireless else "ethernet"
 
-            # Velocidade negociada
             speed_mbps = None
             speed_file = interface / "speed"
 
@@ -1115,10 +1306,10 @@ def network_info():
 
                 if speed > 0:
                     speed_mbps = speed
+
             except (OSError, ValueError):
                 pass
 
-            # Duplex
             duplex = None
 
             try:
@@ -1128,6 +1319,7 @@ def network_info():
 
                 if raw_duplex in ("full", "half"):
                     duplex = raw_duplex
+
             except OSError:
                 pass
 
@@ -1203,32 +1395,42 @@ def fast_collector():
 
         # 1. CPU & RAPL power
         t0 = time.monotonic()
+
         details, cpu_err = cpu_details()
         power_w, power_err = cpu_power()
+
         cpu_dur = (time.monotonic() - t0) * 1000.0
 
         # 2. Network
         t0 = time.monotonic()
+
         network, net_err = network_info()
+
         net_dur = (time.monotonic() - t0) * 1000.0
 
         # 3. RAM
         t0 = time.monotonic()
+
         ram, ram_err = ram_info()
+
         ram_dur = (time.monotonic() - t0) * 1000.0
 
         # 4. Disk I/O
         t0 = time.monotonic()
+
         with cache_lock:
             disk_names = list(metrics_cache["disks"].keys())
 
         disk_updates = {}
         disk_io_err = None
+
         for name in disk_names:
             stats, err = disk_io_stats(name)
             disk_updates[name] = stats
+
             if err and not disk_io_err:
                 disk_io_err = err
+
         disk_io_dur = (time.monotonic() - t0) * 1000.0
 
         now_mono = time.monotonic()
@@ -1237,6 +1439,7 @@ def fast_collector():
         with cache_lock:
             if details is not None:
                 metrics_cache["cpu"].update(details)
+
             metrics_cache["cpu"]["powerW"] = power_w
 
             record_group_diag(
@@ -1248,6 +1451,7 @@ def fast_collector():
             )
 
             metrics_cache["ram"] = ram
+
             record_group_diag(
                 "ram",
                 success=(ram_err is None),
@@ -1256,6 +1460,7 @@ def fast_collector():
             )
 
             metrics_cache["network"] = network
+
             record_group_diag(
                 "network",
                 success=(net_err is None),
@@ -1266,6 +1471,7 @@ def fast_collector():
             for name, stats in disk_updates.items():
                 if name in metrics_cache["disks"]:
                     metrics_cache["disks"][name]["io"] = stats
+
             record_group_diag(
                 "disksIo",
                 success=(disk_io_err is None),
@@ -1273,18 +1479,27 @@ def fast_collector():
                 error=disk_io_err,
             )
 
-            update_tm_sessions(metrics_cache["disks"], now_mono, now_wall)
-            for vol_id, sess in tm_sessions.items():
-                if vol_id in metrics_cache["timeMachine"]:
-                    metrics_cache["timeMachine"][vol_id].update({
-                        "lastSessionBytes": sess["lastBytes"],
-                        "lastSessionEndedAt": sess["lastEndedAt"],
-                        "activeSessionBytes": sess["currentBytes"] if sess["active"] else 0,
-                    })
+            if TIME_MACHINE_ENABLED:
+                update_tm_sessions(
+                    metrics_cache["disks"],
+                    now_mono,
+                    now_wall,
+                )
+
+                for vol_id, sess in tm_sessions.items():
+                    if vol_id in metrics_cache["timeMachine"]:
+                        metrics_cache["timeMachine"][vol_id].update({
+                            "lastSessionBytes": sess["lastBytes"],
+                            "lastSessionEndedAt": sess["lastEndedAt"],
+                            "activeSessionBytes": (
+                                sess["currentBytes"] if sess["active"] else 0
+                            ),
+                        })
 
             metrics_cache["timestamp"] = now_wall
 
         elapsed = time.monotonic() - started
+
         time.sleep(max(0, FAST_INTERVAL - elapsed))
 
 
@@ -1294,25 +1509,34 @@ def slow_collector():
 
         # 1. CPU Temperature
         t0 = time.monotonic()
-        temperature, temp_err = cpu_temperature()
+
+        if CPU_TEMPERATURE_ENABLED:
+            temperature, temp_err = cpu_temperature()
+        else:
+            temperature = None
+            temp_err = None
+
         temp_dur = (time.monotonic() - t0) * 1000.0
 
-        # 2. GPU NVIDIA (opcional; nao gera erro em maquinas sem NVIDIA)
+        # 2. GPU NVIDIA
         t0 = time.monotonic()
-        has_nvidia = shutil.which("nvidia-smi") is not None
-        if has_nvidia:
+
+        if GPU_ENABLED:
             gpu, gpu_err = gpu_info()
         else:
             gpu = {key: None for key in metrics_cache["gpu"]}
             gpu_err = None
+
         gpu_dur = (time.monotonic() - t0) * 1000.0
 
-        # 3. Disks Discovery + Filesystems + SMART + Time Machine
+        # 3. Disk Discovery + Filesystems + SMART + Time Machine
         t0 = time.monotonic()
+
         disk_disc_err = None
         disk_updates = {}
         disks = {}
         tm_info = {}
+
         try:
             disks = discover_disks()
             filesystems = filesystem_info()
@@ -1321,26 +1545,39 @@ def slow_collector():
                 disk_updates[name] = {
                     **info,
                     "filesystems": filesystems.get(name, []),
-                    "smart": smart_info(name),
+                    "smart": (
+                        smart_info(name)
+                        if DISK_SMART_ENABLED
+                        else smart_disabled()
+                    ),
                     "io": {},
                 }
 
-            tm_info = inspect_time_machine_volumes()
+            if TIME_MACHINE_ENABLED:
+                tm_info = inspect_time_machine_volumes()
+
         except Exception as exc:
             disk_disc_err = f"Disk discovery error: {exc}"
+
         disk_disc_dur = (time.monotonic() - t0) * 1000.0
 
         with cache_lock:
             metrics_cache["cpu"]["temperatureC"] = temperature
-            record_group_diag(
-                "temperature",
-                success=(temp_err is None),
-                duration_ms=temp_dur,
-                error=temp_err,
-            )
+
+            if CPU_TEMPERATURE_ENABLED:
+                record_group_diag(
+                    "temperature",
+                    success=(temp_err is None),
+                    duration_ms=temp_dur,
+                    error=temp_err,
+                )
+            else:
+                set_group_disabled("temperature")
 
             metrics_cache["gpu"] = gpu
-            if has_nvidia:
+            metrics_cache["gpuAvailable"] = GPU_ENABLED
+
+            if GPU_ENABLED:
                 record_group_diag(
                     "gpu",
                     success=(gpu_err is None),
@@ -1348,12 +1585,7 @@ def slow_collector():
                     error=gpu_err,
                 )
             else:
-                gpu_diag = metrics_cache["agent"]["groups"]["gpu"]
-                gpu_diag["status"] = "unsupported"
-                gpu_diag["lastAttemptAt"] = time.time()
-                gpu_diag["lastDurationMs"] = round(gpu_dur, 2)
-                gpu_diag["lastError"] = None
-                gpu_diag["consecutiveFailures"] = 0
+                set_group_disabled("gpu")
 
             if disk_disc_err is None:
                 for name, info in disk_updates.items():
@@ -1366,12 +1598,14 @@ def slow_collector():
                         del metrics_cache["disks"][name]
                         previous_disks.pop(name, None)
 
-                for vol_id, vol_data in tm_info.items():
-                    prev_tm = metrics_cache["timeMachine"].get(vol_id, {})
-                    metrics_cache["timeMachine"][vol_id] = {
-                        **prev_tm,
-                        **vol_data,
-                    }
+                if TIME_MACHINE_ENABLED:
+                    for vol_id, vol_data in tm_info.items():
+                        prev_tm = metrics_cache["timeMachine"].get(vol_id, {})
+
+                        metrics_cache["timeMachine"][vol_id] = {
+                            **prev_tm,
+                            **vol_data,
+                        }
 
             record_group_diag(
                 "disksDiscovery",
@@ -1381,6 +1615,7 @@ def slow_collector():
             )
 
         elapsed = time.monotonic() - started
+
         time.sleep(max(0, SLOW_INTERVAL - elapsed))
 
 
@@ -1390,6 +1625,7 @@ def slow_collector():
 
 def _build_response_payload():
     now = time.time()
+
     with cache_lock:
         snapshot = json.loads(json.dumps(metrics_cache))
 
@@ -1397,8 +1633,12 @@ def _build_response_payload():
     agent["uptimeSec"] = round(now - agent["startedAt"], 1)
 
     for diag in agent["groups"].values():
+        if diag["status"] == "disabled":
+            continue
+
         last_ok = diag.get("lastSuccessAt")
         expected = diag.get("expectedIntervalSec", FAST_INTERVAL)
+
         if last_ok is not None and (now - last_ok) > (expected * 3):
             diag["status"] = "stale"
 
@@ -1423,11 +1663,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
+
         self.wfile.write(payload)
 
     def log_message(self, *_):
         pass
 
+
+# --------------------------------------------------
+# MAIN
+# --------------------------------------------------
 
 if __name__ == "__main__":
 

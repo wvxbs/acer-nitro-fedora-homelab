@@ -45,6 +45,8 @@ services:
       NITRO_ROOT_PATH: /host/root
       FILE_DROP_DIR: /downloads
       HOST_METRICS_URL: "${HOST_METRICS_URL}"
+      HOST_METRICS_URL2: "${HOST_METRICS_URL2:-}"
+      HOST_METRICS_URL3: "${HOST_METRICS_URL3:-}"
       HOST_METRICS_TOKEN: "${HOST_METRICS_TOKEN}"
 
     volumes:

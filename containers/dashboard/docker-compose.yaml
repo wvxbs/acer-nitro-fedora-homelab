@@ -47,8 +47,8 @@ services:
       NITRO_TIME_MACHINE_PATH_2: "${NITRO_TIME_MACHINE_PATH_2:-/srv/backups/time-machine/backup-2}"
 
       HOST_METRICS_URL: "${HOST_METRICS_URL}"
-      HOST_METRICS_URL2: "${HOST_METRICS_URL2}"
+      HOST_METRICS_URL2: "${HOST_METRICS_URL2:-}"
       HOST_METRICS_URL3: "${HOST_METRICS_URL3:-}"
-      HOST_METRICS_TOKEN: "${HOST_METRICS_TOKEN:-CHANGE_ME}"
+      HOST_METRICS_TOKEN: "${HOST_METRICS_TOKEN}"
 
     command: sh -c "yarn install && yarn run dev --webpack"

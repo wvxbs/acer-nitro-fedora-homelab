@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 import type { CardProps } from "@/types/layout";
 
@@ -30,18 +31,15 @@ export type DiskSmartState =
 export interface DiskSmart {
     available: boolean;
     state: DiskSmartState;
-
     health: boolean | null;
     temperatureC: number | null;
     powerOnHours: number | null;
     percentageUsed: number | null;
     availableSparePercent: number | null;
     criticalWarning: number | null;
-
     reallocatedSectors: number | null;
     pendingSectors: number | null;
     uncorrectableSectors: number | null;
-
     dataUnitsWritten: number | null;
     dataUnitsRead: number | null;
 }
@@ -75,16 +73,13 @@ export interface CpuMetricsData {
     percent: number | null;
     temperatureC: number | null;
     powerW: number | null;
-
     freqMHz?: number | null;
     maxFreqMHz?: number | null;
-
     loadAverage?: CpuLoadAverage;
     processes?: number | null;
     threads?: number | null;
     running?: number | null;
     blocked?: number | null;
-
     cores?: CpuCoreMetrics[];
 }
 
@@ -100,7 +95,6 @@ export interface GpuMetricsData {
     powerW: number | null;
     vramUsedMiB: number | null;
     vramTotalMiB: number | null;
-
     pstate?: string | null;
     graphicsClockMHz?: number | null;
     memoryClockMHz?: number | null;
@@ -109,7 +103,7 @@ export interface GpuMetricsData {
     decoderUtilPercent?: number | null;
 }
 
-interface NetworkInterfaceInfo {
+export interface NetworkInterfaceInfo {
     name: string;
     type: "ethernet" | "wifi";
     speedMbps: number | null;
@@ -117,7 +111,7 @@ interface NetworkInterfaceInfo {
     state: string;
 }
 
-interface NetworkMetrics {
+export interface NetworkMetrics {
     rxBytesPerSec: number | null;
     txBytesPerSec: number | null;
     rxTotalBytes: number | null;
@@ -127,7 +121,6 @@ interface NetworkMetrics {
 }
 
 export type AgentGroupStatus = string;
-
 export type AgentTimestamp = number | string | null;
 
 export interface AgentGroupMetrics {
@@ -157,18 +150,38 @@ export interface AgentMetrics {
     groups: AgentGroups;
 }
 
-/** Dados retornados pela API de monitoramento */
+export interface TimeMachineVolumeInfo {
+    path?: string;
+    exists?: boolean;
+    bundleName?: string | null;
+    bandsCount?: number | null;
+    lastSyncAt?: number | null;
+    lastSessionBytes?: number | null;
+    lastSessionEndedAt?: number | null;
+    activeSessionBytes?: number;
+}
+
+/** Métricas retornadas individualmente por cada agente. */
 export interface MetricsProps {
     cpu: CpuMetricsData;
     ram: RamMetricsData;
     gpu: GpuMetricsData;
-
     disks: Record<string, DiskMetrics>;
-
     timestamp: AgentTimestamp;
     network: NetworkMetrics;
-
     agent?: AgentMetrics;
+    timeMachine?: Record<string, TimeMachineVolumeInfo>;
+}
+
+/** Métricas de um host identificado pela API. */
+export interface HostMetrics extends MetricsProps {
+    id: string;
+    name: string;
+}
+
+/** Resposta da API: cada máquina mantém suas próprias métricas. */
+export interface MetricsResponse {
+    hosts: HostMetrics[];
 }
 
 export interface MetricValueProps {
@@ -179,6 +192,7 @@ export interface MetricValueProps {
 
 export interface DiskCardProps extends CardProps {
     name: string;
+    hostId: string;
 }
 
 export interface ChartSeries {

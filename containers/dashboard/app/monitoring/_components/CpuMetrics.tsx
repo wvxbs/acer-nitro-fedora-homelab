@@ -1,3 +1,4 @@
+
 "use client";
 
 import Metric from "@/components/metrics/Metric";
@@ -13,9 +14,13 @@ import {
     useRamMetrics,
 } from "@/contexts/MetricsContext";
 
-export default function CpuMetrics() {
-    const cpu = useCpuMetrics();
-    const ram = useRamMetrics();
+interface CpuMetricsProps {
+    hostId: string;
+}
+
+export default function CpuMetrics({ hostId }: CpuMetricsProps) {
+    const cpu = useCpuMetrics(hostId);
+    const ram = useRamMetrics(hostId);
     const { t, format } = useLanguage();
 
     if (!cpu || !ram) return null;

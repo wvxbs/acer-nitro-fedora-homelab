@@ -1,3 +1,4 @@
+
 "use client";
 
 import Card from "@/components/ui/Card";
@@ -10,6 +11,10 @@ import { formatBytes } from "@/lib/format";
 
 const ACTIVITY_THRESHOLD = 64 * 1024;
 
+interface BackupCardProps extends VolumeCardProps {
+    hostId: string;
+}
+
 function formatRate(bytes: number | null | undefined): string {
     return bytes == null ? "—" : `${formatBytes(bytes)}/s`;
 }
@@ -19,14 +24,15 @@ function formatPercent(percent: number | null | undefined): string {
 }
 
 export default function BackupCard({
+    hostId,
     id,
     name,
     description,
     disk,
     filesystem,
     ...cardProps
-}: VolumeCardProps) {
-    const tm = useTimeMachineMetrics(id ?? "");
+}: BackupCardProps) {
+    const tm = useTimeMachineMetrics(hostId, id ?? "");
     const { t, format } = useLanguage();
     const io = disk?.io;
 
@@ -96,10 +102,10 @@ export default function BackupCard({
             ? `${formatLastSync(tm.lastSyncAt)}${
                   sessionBytes && sessionBytes > 0
                       ? ` · ${formatBytes(sessionBytes)} ${
-                          isActive
-                              ? t.monitoring.timeMachine.writtenDuringActive
-                              : t.monitoring.timeMachine.writtenLastSync
-                      }`
+                            isActive
+                                ? t.monitoring.timeMachine.writtenDuringActive
+                                : t.monitoring.timeMachine.writtenLastSync
+                        }`
                       : ""
               }`
             : t.monitoring.timeMachine.noSyncRecord;
@@ -127,8 +133,8 @@ export default function BackupCard({
                 <span>
                     {capacityAvailable
                         ? format(t.monitoring.timeMachine.availableSpace, {
-                            amount: formatBytes(filesystem.freeBytes),
-                        })
+                              amount: formatBytes(filesystem.freeBytes),
+                          })
                         : t.monitoring.timeMachine.availableSpaceUnknown}
                 </span>
 
@@ -243,7 +249,7 @@ export default function BackupCard({
     return (
         <Card
             {...cardProps}
-            id={id}
+            id={id ?? `backup-${hostId}`}
             title={name}
             desc={description}
             basicContent={
