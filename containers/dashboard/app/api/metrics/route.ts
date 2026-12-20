@@ -7,6 +7,8 @@ import type {
     TimeMachineVolumeInfo,
 } from "@/types/metrics";
 
+export const dynamic = "force-dynamic";
+
 interface MetricsSource {
     key: string;
     url: string;
