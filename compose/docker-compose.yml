@@ -60,7 +60,6 @@ services:
       - /:/host/root:ro,rslave
       - /dev:/dev
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ${SECURITY_DATA_DIR}:/data:ro
       - ${BACKUP_MOUNT_BASE}:/srv/backups/time-machine:ro
       - ${FILE_DROP_DIR}:/downloads:ro
 
