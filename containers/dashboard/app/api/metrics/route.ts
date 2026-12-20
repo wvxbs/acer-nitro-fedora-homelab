@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import type {
     HostMetrics,
@@ -6,8 +6,6 @@ import type {
     MetricsResponse,
     TimeMachineVolumeInfo,
 } from "@/types/metrics";
-
-export const dynamic = "force-dynamic";
 
 interface MetricsSource {
     key: string;
@@ -116,6 +114,8 @@ function normalizeTimeMachine(
 }
 
 export async function GET() {
+    await connection();
+    
     const token = process.env.HOST_METRICS_TOKEN!.trim();
 
     const sources = getSources();
