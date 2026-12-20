@@ -1,5 +1,5 @@
-
 import { NextResponse } from "next/server";
+
 import type {
     HostMetrics,
     MetricsProps,
@@ -10,29 +10,61 @@ import type {
 interface MetricsSource {
     key: string;
     url: string;
-    order: number;
     id: string;
     name: string;
 }
 
-function getSourceName(
-    sourceKey: string,
-    sourceUrl: string,
-): string {
-    const suffix = sourceKey.replace("HOST_METRICS_URL", "");
-    const configuredName = process.env[`HOST_METRICS_NAME${suffix}`]?.trim();
+interface TimeMachineVolume {
+    index: number;
+    id: string;
+    hostId: string;
+}
 
-    if (configuredName) return configuredName;
+function getSources(): MetricsSource[] {
+    return Object.entries(process.env)
+        .filter(([key]) => /^HOST_METRICS_URL\d*$/.test(key))
+        .map(([key, value]) => {
+            const suffix = key.replace("HOST_METRICS_URL", "");
+            const name = process.env[`HOST_METRICS_NAME${suffix}`]!.trim();
 
-    try {
-        return new URL(sourceUrl).hostname;
-    } catch {
-        return sourceKey;
-    }
+            return {
+                key,
+                url: value!.trim(),
+                id: name,
+                name,
+            };
+        })
+        .sort((a, b) => {
+            const orderA = Number(a.key.replace("HOST_METRICS_URL", "") || 1);
+            const orderB = Number(b.key.replace("HOST_METRICS_URL", "") || 1);
+
+            return orderA - orderB;
+        });
+}
+
+function getTimeMachineVolumes(): TimeMachineVolume[] {
+    return Object.keys(process.env)
+        .filter(key => /^TIME_MACHINE_VOLUME_\d+_ID$/.test(key))
+        .map(key => {
+            const index = Number(
+                key.match(/^TIME_MACHINE_VOLUME_(\d+)_ID$/)![1],
+            );
+
+            const prefix = `TIME_MACHINE_VOLUME_${index}`;
+
+            return {
+                index,
+                id: process.env[`${prefix}_ID`]!.trim(),
+                hostId: process.env[`${prefix}_HOST_ID`]!.trim(),
+            };
+        })
+        .sort((a, b) => a.index - b.index);
 }
 
 function isValidMetricsPayload(data: unknown): data is MetricsProps {
-    if (!data || typeof data !== "object") return false;
+    if (!data || typeof data !== "object") {
+        return false;
+    }
 
     const metrics = data as Partial<MetricsProps>;
 
@@ -47,94 +79,45 @@ function isValidMetricsPayload(data: unknown): data is MetricsProps {
 
 function normalizeTimeMachine(
     data: MetricsProps,
-    source: MetricsSource,
+    hostId: string,
+    configuredVolumes: TimeMachineVolume[],
 ): Record<string, TimeMachineVolumeInfo> {
-    const received = data.timeMachine;
+    const received = data.timeMachine ?? {};
 
-    if (
-        !received ||
-        typeof received !== "object" ||
-        Array.isArray(received)
-    ) {
-        return {};
-    }
+    const hostVolumes = configuredVolumes.filter(
+        volume => volume.hostId === hostId,
+    );
+
+    const receivedVolumes = Object.entries(received)
+        .filter(([agentId]) => /^backup-\d+$/.test(agentId))
+        .sort((a, b) => {
+            const indexA = Number(a[0].replace("backup-", ""));
+            const indexB = Number(b[0].replace("backup-", ""));
+
+            return indexA - indexB;
+        });
 
     const normalized: Record<string, TimeMachineVolumeInfo> = {};
 
-    for (const [agentId, volume] of Object.entries(received)) {
-        const match = agentId.match(/^backup-(\d+)$/);
+    receivedVolumes.forEach(([agentId, volume]) => {
+        const index = Number(agentId.replace("backup-", "")) - 1;
+        const configuredVolume = hostVolumes[index];
 
-        if (!match) {
-            normalized[agentId] = volume;
-            continue;
+        if (!configuredVolume) {
+            return;
         }
 
-        const index = match[1];
-
-        // Compatibilidade com a configuração atual do Nitro.
-        // Outros hosts podem declarar seus próprios IDs usando
-        // HOST_METRICS_TIME_MACHINE_ID{hostSuffix}_{index}.
-        const hostSuffix = source.key.replace("HOST_METRICS_URL", "");
-        const genericId = process.env[
-            `HOST_METRICS_TIME_MACHINE_ID${hostSuffix}_${index}`
-        ]?.trim();
-
-        const legacyId = source.order === 1
-            ? process.env[`NITRO_TIME_MACHINE_ID_${index}`]?.trim()
-            : undefined;
-
-        const configuredId = genericId || legacyId || agentId;
-
-        normalized[configuredId] = volume;
-    }
+        normalized[configuredVolume.id] = volume;
+    });
 
     return normalized;
 }
 
-function getSources(): MetricsSource[] {
-    return Object.entries(process.env)
-        .filter(([key, value]) =>
-            /^HOST_METRICS_URL\d*$/.test(key) &&
-            Boolean(value?.trim()),
-        )
-        .map(([key, value]) => {
-            const suffix = key.replace("HOST_METRICS_URL", "");
-            const order = key === "HOST_METRICS_URL"
-                ? 1
-                : Number(suffix);
-
-            const url = value!.trim();
-            const name = getSourceName(key, url);
-
-            return {
-                key,
-                url,
-                order,
-                id: name,
-                name,
-            };
-        })
-        .sort((a, b) => a.order - b.order);
-}
-
 export async function GET() {
-    const token = process.env.HOST_METRICS_TOKEN;
-
-    if (!token) {
-        return NextResponse.json(
-            { error: "HOST_METRICS_TOKEN not configured" },
-            { status: 503 },
-        );
-    }
+    const token = process.env.HOST_METRICS_TOKEN!.trim();
 
     const sources = getSources();
-
-    if (!sources.length) {
-        return NextResponse.json(
-            { error: "No metrics sources configured" },
-            { status: 503 },
-        );
-    }
+    const configuredVolumes = getTimeMachineVolumes();
 
     const results = await Promise.all(
         sources.map(async (source): Promise<HostMetrics | null> => {
@@ -151,6 +134,7 @@ export async function GET() {
                     console.error(
                         `[Metrics API] ${source.key}: HTTP ${response.status}`,
                     );
+
                     return null;
                 }
 
@@ -160,10 +144,15 @@ export async function GET() {
                     console.error(
                         `[Metrics API] ${source.key}: invalid metrics payload`,
                     );
+
                     return null;
                 }
 
-                const timeMachine = normalizeTimeMachine(data, source);
+                const timeMachine = normalizeTimeMachine(
+                    data,
+                    source.id,
+                    configuredVolumes,
+                );
 
                 console.info(
                     `[Metrics API] ${source.key} (${source.id}): ` +
@@ -180,6 +169,7 @@ export async function GET() {
                 };
             } catch (error) {
                 console.error(`[Metrics API] ${source.key}:`, error);
+
                 return null;
             }
         }),
