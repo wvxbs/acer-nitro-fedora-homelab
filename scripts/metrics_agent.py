@@ -90,24 +90,30 @@ SYS_CPU = Path("/sys/devices/system/cpu")
 # TIME MACHINE CONFIGURATION
 # --------------------------------------------------
 
-TIME_MACHINE_VOLUMES = (
-    {
-        os.environ.get("NITRO_TIME_MACHINE_ID_1", "backup-1"): Path(
-            os.environ.get(
-                "NITRO_TIME_MACHINE_PATH_1",
-                "/srv/backups/time-machine/backup-1",
-            )
-        ),
-        os.environ.get("NITRO_TIME_MACHINE_ID_2", "backup-2"): Path(
-            os.environ.get(
-                "NITRO_TIME_MACHINE_PATH_2",
-                "/srv/backups/time-machine/backup-2",
-            )
-        ),
-    }
-    if TIME_MACHINE_ENABLED
-    else {}
-)
+def get_time_machine_volumes():
+    if not TIME_MACHINE_ENABLED:
+        return {}
+
+    volumes = {}
+
+    for index in (1, 2):
+        volume_id = os.environ.get(
+            f"NITRO_TIME_MACHINE_ID_{index}", ""
+        ).strip()
+
+        volume_path = os.environ.get(
+            f"NITRO_TIME_MACHINE_PATH_{index}", ""
+        ).strip()
+
+        if not volume_id or not volume_path:
+            continue
+
+        volumes[volume_id] = Path(volume_path)
+
+    return volumes
+
+
+TIME_MACHINE_VOLUMES = get_time_machine_volumes()
 
 TM_WRITE_THRESHOLD_BPS = 64 * 1024
 TM_IDLE_GRACE_SEC = 8.0
