@@ -51,6 +51,7 @@ export default function RootLayout({
             <body className="
                 min-h-full w-full
                 antialiased font-sans
+                select-none
                 bg-white text-black
                 dark:bg-black dark:text-white
             ">
