@@ -88,27 +88,17 @@ function normalizeTimeMachine(
         volume => volume.hostId === hostId,
     );
 
-    const receivedVolumes = Object.entries(received)
-        .filter(([agentId]) => /^backup-\d+$/.test(agentId))
-        .sort((a, b) => {
-            const indexA = Number(a[0].replace("backup-", ""));
-            const indexB = Number(b[0].replace("backup-", ""));
-
-            return indexA - indexB;
-        });
-
     const normalized: Record<string, TimeMachineVolumeInfo> = {};
 
-    receivedVolumes.forEach(([agentId, volume]) => {
-        const index = Number(agentId.replace("backup-", "")) - 1;
-        const configuredVolume = hostVolumes[index];
+    for (const configuredVolume of hostVolumes) {
+        const volume = received[configuredVolume.id];
 
-        if (!configuredVolume) {
-            return;
+        if (!volume) {
+            continue;
         }
 
         normalized[configuredVolume.id] = volume;
-    });
+    }
 
     return normalized;
 }
