@@ -1,5 +1,5 @@
-services:
 
+services:
   dev:
     image: node:20-alpine
     container_name: dashboard-dev
@@ -18,89 +18,5 @@ services:
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
-
-    environment:
-      # ==========================================
-      # REDE
-      # ==========================================
-
-      LAN_IP: "${NITRO_LAN_IP}"
-      NITRO_LAN_IP: "${NITRO_LAN_IP}"
-      NITRO_WIFI_IP: "${NITRO_WIFI_IP}"
-      FILE_SERVER_IP: "${FILE_SERVER_IP}"
-
-      # ==========================================
-      # SERVIÇOS - PORTAS
-      # ==========================================
-
-      JELLYFIN_PORT: "${JELLYFIN_PORT}"
-      TRANSMISSION_PORT: "${TRANSMISSION_PORT}"
-      HOME_ASSISTANT_PORT: "${HOME_ASSISTANT_PORT}"
-      GO2RTC_PORT: "${GO2RTC_PORT}"
-      COCKPIT_PORT: "${COCKPIT_PORT}"
-      PORTAINER_PORT: "${PORTAINER_PORT}"
-      ADGUARD_PORT: "${ADGUARD_PORT}"
-
-      # ==========================================
-      # SERVIÇOS - URLS
-      # ==========================================
-
-      DASHBOARD_JELLYFIN_URL: "${DASHBOARD_JELLYFIN_URL}"
-      DASHBOARD_TRANSMISSION_URL: "${DASHBOARD_TRANSMISSION_URL}"
-      DASHBOARD_HOME_ASSISTANT_URL: "${DASHBOARD_HOME_ASSISTANT_URL}"
-      DASHBOARD_GO2RTC_URL: "${DASHBOARD_GO2RTC_URL}"
-      DASHBOARD_COCKPIT_URL: "${DASHBOARD_COCKPIT_URL}"
-      DASHBOARD_FILE_SERVER_COCKPIT_URL: "${DASHBOARD_FILE_SERVER_COCKPIT_URL}"
-      DASHBOARD_PORTAINER_URL: "${DASHBOARD_PORTAINER_URL}"
-      DASHBOARD_ADGUARD_URL: "${DASHBOARD_ADGUARD_URL}"
-
-      # ==========================================
-      # NAS
-      # ==========================================
-
-      NAS_GABRIEL_NAME: "${NAS_GABRIEL_NAME}"
-      NAS_GABRIEL_URL: "${NAS_GABRIEL_URL}"
-      NAS_REINALDO_NAME: "${NAS_REINALDO_NAME}"
-      NAS_REINALDO_URL: "${NAS_REINALDO_URL}"
-      NAS_VERA_NAME: "${NAS_VERA_NAME}"
-      NAS_VERA_URL: "${NAS_VERA_URL}"
-
-      # ==========================================
-      # FILE DROP
-      # ==========================================
-
-      FILE_DROP_SHARE: "${FILE_DROP_SHARE}"
-      FILE_DROP_SMB_URL: "${FILE_DROP_SMB_URL}"
-      FILE_DROP_WINDOWS_PATH: "${FILE_DROP_WINDOWS_PATH}"
-
-      # ==========================================
-      # TIME MACHINE - VOLUME 1
-      # ==========================================
-
-      TIME_MACHINE_VOLUME_1_ID: "${TIME_MACHINE_VOLUME_1_ID}"
-      TIME_MACHINE_VOLUME_1_NAME: "${TIME_MACHINE_VOLUME_1_NAME}"
-      TIME_MACHINE_VOLUME_1_DESCRIPTION: "${TIME_MACHINE_VOLUME_1_DESCRIPTION}"
-      TIME_MACHINE_VOLUME_1_PATH: "${TIME_MACHINE_VOLUME_1_PATH}"
-      TIME_MACHINE_VOLUME_1_HOST_ID: "${TIME_MACHINE_VOLUME_1_HOST_ID}"
-
-      # ==========================================
-      # TIME MACHINE - VOLUME 2
-      # ==========================================
-
-      TIME_MACHINE_VOLUME_2_ID: "${TIME_MACHINE_VOLUME_2_ID}"
-      TIME_MACHINE_VOLUME_2_NAME: "${TIME_MACHINE_VOLUME_2_NAME}"
-      TIME_MACHINE_VOLUME_2_DESCRIPTION: "${TIME_MACHINE_VOLUME_2_DESCRIPTION}"
-      TIME_MACHINE_VOLUME_2_PATH: "${TIME_MACHINE_VOLUME_2_PATH}"
-      TIME_MACHINE_VOLUME_2_HOST_ID: "${TIME_MACHINE_VOLUME_2_HOST_ID}"
-
-      # ==========================================
-      # MÉTRICAS
-      # ==========================================
-
-      HOST_METRICS_URL: "${HOST_METRICS_URL}"
-      HOST_METRICS_URL2: "${HOST_METRICS_URL2}"
-      HOST_METRICS_TOKEN: "${HOST_METRICS_TOKEN}"
-      HOST_METRICS_NAME: "${HOST_METRICS_NAME}"
-      HOST_METRICS_NAME2: "${HOST_METRICS_NAME2}"
 
     command: sh -c "yarn install && yarn run dev --webpack"
