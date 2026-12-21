@@ -1,13 +1,10 @@
+import { connection } from "next/server";
+
 import type {
     DashboardConfig,
     DashboardService,
     TimeMachineVolumeConfig,
 } from "@/types/layout";
-
-// A configuração depende das variáveis disponíveis em runtime.
-// Impede a pré-renderização durante o build da imagem.
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 const SERVICE_PREFIX = "DASHBOARD_SERVICE_";
 
@@ -41,9 +38,7 @@ function getEnvironmentGroups(
 
         if (!id) continue;
 
-        const propertyName = property
-            .slice(1)
-            .toLowerCase();
+        const propertyName = property.slice(1).toLowerCase();
 
         if (!groups.has(id)) {
             groups.set(id, {});
@@ -139,6 +134,9 @@ function getTimeMachineVolumes(): TimeMachineVolumeConfig[] {
 }
 
 export async function GET() {
+    // Aguarda uma requisição real antes de acessar variáveis de runtime.
+    await connection();
+
     const config: DashboardConfig = {
         services: getServices(),
 
