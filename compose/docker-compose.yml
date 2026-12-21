@@ -1,11 +1,16 @@
 services:
 
+  # ==========================================
+  # DASHBOARD
+  # ==========================================
+
   dashboard:
     image: wvxbs/dashboard:latest
     container_name: dashboard
     profiles: ["ops"]
     privileged: true
     restart: unless-stopped
+
     ports:
       - "8080:3000"
 
@@ -13,12 +18,13 @@ services:
       - "host.docker.internal:host-gateway"
 
     environment:
-      LAN_IP: "${LAN_IP}"
+      # Rede
+      LAN_IP: "${NITRO_LAN_IP}"
+      NITRO_LAN_IP: "${NITRO_LAN_IP}"
+      NITRO_WIFI_IP: "${NITRO_WIFI_IP}"
+      FILE_SERVER_IP: "${FILE_SERVER_IP}"
 
-      FILE_DROP_SHARE: "${FILE_DROP_SHARE}"
-      FILE_DROP_SMB_URL: "${FILE_DROP_SMB_URL}"
-      FILE_DROP_WINDOWS_PATH: "${FILE_DROP_WINDOWS_PATH}"
-
+      # Serviços - portas
       JELLYFIN_PORT: "${JELLYFIN_PORT}"
       TRANSMISSION_PORT: "${TRANSMISSION_PORT}"
       HOME_ASSISTANT_PORT: "${HOME_ASSISTANT_PORT}"
@@ -27,26 +33,44 @@ services:
       PORTAINER_PORT: "${PORTAINER_PORT}"
       ADGUARD_PORT: "${ADGUARD_PORT}"
 
+      # Serviços - URLs
       DASHBOARD_JELLYFIN_URL: "${DASHBOARD_JELLYFIN_URL}"
       DASHBOARD_TRANSMISSION_URL: "${DASHBOARD_TRANSMISSION_URL}"
       DASHBOARD_HOME_ASSISTANT_URL: "${DASHBOARD_HOME_ASSISTANT_URL}"
       DASHBOARD_GO2RTC_URL: "${DASHBOARD_GO2RTC_URL}"
       DASHBOARD_COCKPIT_URL: "${DASHBOARD_COCKPIT_URL}"
+      DASHBOARD_FILE_SERVER_COCKPIT_URL: "${DASHBOARD_FILE_SERVER_COCKPIT_URL}"
       DASHBOARD_PORTAINER_URL: "${DASHBOARD_PORTAINER_URL}"
       DASHBOARD_ADGUARD_URL: "${DASHBOARD_ADGUARD_URL}"
 
+      # NAS
+      NAS_GABRIEL_NAME: "${NAS_GABRIEL_NAME}"
+      NAS_GABRIEL_URL: "${NAS_GABRIEL_URL}"
+      NAS_REINALDO_NAME: "${NAS_REINALDO_NAME}"
+      NAS_REINALDO_URL: "${NAS_REINALDO_URL}"
+      NAS_VERA_NAME: "${NAS_VERA_NAME}"
+      NAS_VERA_URL: "${NAS_VERA_URL}"
+
+      # File Drop
+      FILE_DROP_SHARE: "${FILE_DROP_SHARE}"
+      FILE_DROP_SMB_URL: "${FILE_DROP_SMB_URL}"
+      FILE_DROP_WINDOWS_PATH: "${FILE_DROP_WINDOWS_PATH}"
+
+      # Time Machine - volume 1
       TIME_MACHINE_VOLUME_1_ID: "${TIME_MACHINE_VOLUME_1_ID}"
       TIME_MACHINE_VOLUME_1_NAME: "${TIME_MACHINE_VOLUME_1_NAME}"
       TIME_MACHINE_VOLUME_1_DESCRIPTION: "${TIME_MACHINE_VOLUME_1_DESCRIPTION}"
       TIME_MACHINE_VOLUME_1_PATH: "${TIME_MACHINE_VOLUME_1_PATH}"
       TIME_MACHINE_VOLUME_1_HOST_ID: "${TIME_MACHINE_VOLUME_1_HOST_ID}"
 
+      # Time Machine - volume 2
       TIME_MACHINE_VOLUME_2_ID: "${TIME_MACHINE_VOLUME_2_ID}"
       TIME_MACHINE_VOLUME_2_NAME: "${TIME_MACHINE_VOLUME_2_NAME}"
       TIME_MACHINE_VOLUME_2_DESCRIPTION: "${TIME_MACHINE_VOLUME_2_DESCRIPTION}"
       TIME_MACHINE_VOLUME_2_PATH: "${TIME_MACHINE_VOLUME_2_PATH}"
       TIME_MACHINE_VOLUME_2_HOST_ID: "${TIME_MACHINE_VOLUME_2_HOST_ID}"
 
+      # Métricas
       HOST_METRICS_URL: "${HOST_METRICS_URL}"
       HOST_METRICS_URL2: "${HOST_METRICS_URL2}"
       HOST_METRICS_TOKEN: "${HOST_METRICS_TOKEN}"
@@ -54,12 +78,15 @@ services:
       HOST_METRICS_NAME2: "${HOST_METRICS_NAME2}"
 
     volumes:
+      # Métricas do host e Docker
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /sys/kernel/debug:/host/debug:ro
       - /:/host/root:ro,rslave
       - /dev:/dev
       - /var/run/docker.sock:/var/run/docker.sock:ro
+
+      # Armazenamento
       - ${BACKUP_MOUNT_BASE}:/srv/backups/time-machine:ro
       - ${FILE_DROP_DIR}:/downloads:ro
 
@@ -72,6 +99,10 @@ services:
               capabilities: [gpu, utility, compute]
 
 
+  # ==========================================
+  # BIBLIOTECA / RCLONE
+  # ==========================================
+
   rclone-biblioteca:
     build:
       context: ../containers/rclone-biblioteca
@@ -79,12 +110,16 @@ services:
     container_name: rclone-biblioteca
     profiles: ["media"]
     restart: unless-stopped
+
     cap_add:
       - SYS_ADMIN
+
     devices:
       - /dev/fuse:/dev/fuse
+
     security_opt:
       - label:disable
+
     environment:
       RCLONE_REMOTE_NAME: "${RCLONE_REMOTE_NAME}"
       ONEDRIVE_PATH: "${ONEDRIVE_PATH}"
@@ -94,11 +129,12 @@ services:
       RCLONE_VFS_CACHE_MAX_AGE: "${RCLONE_VFS_CACHE_MAX_AGE}"
       RCLONE_BUFFER_SIZE: "${RCLONE_BUFFER_SIZE}"
       RCLONE_LOG_LEVEL: "${RCLONE_LOG_LEVEL}"
+
     volumes:
-      # rclone may need to persist refreshed OAuth tokens in rclone.conf.
       - "${RCLONE_CONFIG_PATH}:/rclone-source"
       - "${ONEDRIVE_MOUNT_PATH}:/media/onedrive:rshared"
       - "${RCLONE_CACHE_DIR}:/cache"
+
     healthcheck:
       test: ["CMD-SHELL", "grep -Eq ' /media/onedrive fuse(\\.rclone)? ' /proc/mounts"]
       interval: 10s
@@ -107,17 +143,28 @@ services:
       start_period: 30s
 
 
+  # ==========================================
+  # ADGUARD HOME
+  # ==========================================
+
   adguard-home:
     image: adguard/adguardhome:latest
     container_name: adguard-home
     profiles: ["ops"]
     restart: unless-stopped
     network_mode: host
+
+    environment:
+      TZ: "${TZ}"
+
     volumes:
       - "${APPDATA_DIR}/adguard-home/work:/opt/adguardhome/work:z"
       - "${APPDATA_DIR}/adguard-home/conf:/opt/adguardhome/conf:z"
-    environment:
-      - TZ=${TZ}
+
+
+  # ==========================================
+  # JELLYFIN
+  # ==========================================
 
   jellyfin:
     image: jellyfin/jellyfin:latest
@@ -125,18 +172,23 @@ services:
     profiles: ["media"]
     network_mode: host
     restart: unless-stopped
+
     depends_on:
       rclone-biblioteca:
         condition: service_healthy
         restart: true
+
     environment:
-      JELLYFIN_PublishedServerUrl: "http://${LAN_IP}:${JELLYFIN_PORT:-8096}"
+      JELLYFIN_PublishedServerUrl: "http://${NITRO_LAN_IP}:${JELLYFIN_PORT:-8096}"
+
     volumes:
       - "${APPDATA_DIR}/jellyfin/config:/config"
       - "${APPDATA_DIR}/jellyfin/cache:/cache"
       - "${ONEDRIVE_MOUNT_PATH}:/media/onedrive:ro,rslave"
+
     devices:
       - /dev/dri:/dev/dri
+
     deploy:
       resources:
         reservations:
@@ -145,31 +197,50 @@ services:
               count: all
               capabilities: [gpu, utility, compute, video]
 
+
+  # ==========================================
+  # TRANSMISSION
+  # ==========================================
+
   transmission:
     image: lscr.io/linuxserver/transmission:latest
     container_name: transmission
     profiles: ["media"]
     network_mode: host
     restart: unless-stopped
+
     environment:
       PUID: "65534"
       PGID: "65534"
       TZ: "${TZ}"
+
     volumes:
       - "${APPDATA_DIR}/transmission/config:/config:z"
       - "${FILE_DROP_DIR}:/downloads:z"
       - "${APPDATA_DIR}/transmission/watch:/watch:z"
+
+
+  # ==========================================
+  # PORTAINER
+  # ==========================================
 
   portainer:
     image: portainer/portainer-ce:latest
     container_name: portainer
     profiles: ["ops"]
     restart: unless-stopped
+
     ports:
       - "9443:9443"
+
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - "${APPDATA_DIR}/portainer:/data"
+
+
+  # ==========================================
+  # HOME ASSISTANT
+  # ==========================================
 
   home-assistant:
     image: ghcr.io/home-assistant/home-assistant:stable
@@ -177,18 +248,22 @@ services:
     profiles: ["iot"]
     restart: unless-stopped
     network_mode: host
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
+
     security_opt:
       - label=disable
+
     environment:
-      - TZ=America/Sao_Paulo
+      TZ: "${TZ}"
+
     volumes:
       - "${APPDATA_DIR}/homeassistant:/config:z"
       - /etc/localtime:/etc/localtime:ro
       - /run/dbus:/run/dbus:ro
-    privileged: true
+
+
+  # ==========================================
+  # GO2RTC
+  # ==========================================
 
   go2rtc:
     image: alexxit/go2rtc:latest
@@ -196,13 +271,17 @@ services:
     profiles: ["iot"]
     network_mode: host
     restart: unless-stopped
+
+    environment:
+      TZ: "${TZ}"
+
     volumes:
       - "${APPDATA_DIR}/go2rtc:/config:z"
-    environment:
-      - TZ=${TZ}
 
 
-# --- MINECRAFT ---
+  # ==========================================
+  # MINECRAFT JAVA
+  # ==========================================
 
   minecraft-java:
     image: itzg/minecraft-server:latest
@@ -210,7 +289,9 @@ services:
     profiles: ["minecraft-java"]
     network_mode: host
     restart: unless-stopped
+
     environment:
+      # Servidor
       EULA: "TRUE"
       TYPE: "PAPER"
       VERSION: "${MINECRAFT_JAVA_VERSION}"
@@ -218,24 +299,36 @@ services:
       FORCE_REDOWNLOAD: "true"
       UPDATE_PAPER_BUILD: "true"
       MODRINTH_PROJECTS: "viaversion"
+
+      # Recursos
       MEMORY: "${MINECRAFT_JAVA_MEMORY}"
       USE_AIKAR_FLAGS: "true"
       TZ: "${TZ}"
+
+      # Mundo
       SERVER_NAME: "$MINECRAFT_JAVA_MOTD"
       MOTD: "$MINECRAFT_JAVA_MOTD"
       LEVEL: "$MINECRAFT_JAVA_LEVEL_NAME"
       DIFFICULTY: "$MINECRAFT_JAVA_DIFFICULTY"
+
+      # Jogadores
       MAX_PLAYERS: "$MINECRAFT_JAVA_MAX_PLAYERS"
       ONLINE_MODE: "true"
       ENABLE_WHITELIST: "$MINECRAFT_JAVA_ENABLE_WHITELIST"
       ENFORCE_WHITELIST: "$MINECRAFT_JAVA_ENFORCE_WHITELIST"
       WHITELIST: "${MINECRAFT_JAVA_WHITELIST}"
       OPS: "${MINECRAFT_JAVA_OPS}"
+
+      # RCON
       ENABLE_RCON: "true"
       RCON_PASSWORD: "${MINECRAFT_JAVA_RCON_PASSWORD}"
+
+      # Distâncias
       VIEW_DISTANCE: "${MINECRAFT_JAVA_VIEW_DISTANCE}"
       SIMULATION_DISTANCE: "${MINECRAFT_JAVA_SIMULATION_DISTANCE}"
+
     volumes:
       - "${APPDATA_DIR}/minecraft-java:/data"
+
     tty: true
     stdin_open: true

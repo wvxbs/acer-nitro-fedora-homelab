@@ -4,94 +4,151 @@ import type {
     TimeMachineVolumeConfig,
 } from "@/types/layout";
 
-import { headers } from "next/headers";
+const SERVICE_PREFIX = "DASHBOARD_SERVICE_";
+const TIME_MACHINE_PREFIX = "TIME_MACHINE_VOLUME_";
 
-function serviceUrl(
-    override: string,
-    protocol: string,
-    portKey: string,
-    host: string,
-): string {
-    return (
-        process.env[override]!.trim() ||
-        `${protocol}://${host}:${process.env[portKey]!.trim()}`
-    );
+const SERVICE_PROPERTIES = [
+    "_DESCRIPTION",
+    "_NAME",
+    "_TAGS",
+    "_URL",
+] as const;
+
+type ServiceProperty =
+    | "description"
+    | "name"
+    | "tags"
+    | "url";
+
+function getEnvironmentGroups(
+    prefix: string,
+    properties: readonly string[],
+): Map<string, Record<string, string>> {
+    const groups = new Map<string, Record<string, string>>();
+
+    for (const [key, rawValue] of Object.entries(process.env)) {
+        if (!key.startsWith(prefix) || !rawValue?.trim()) {
+            continue;
+        }
+
+        const remaining = key.slice(prefix.length);
+
+        const property = properties.find(suffix =>
+            remaining.endsWith(suffix),
+        );
+
+        if (!property) continue;
+
+        const id = remaining.slice(0, -property.length);
+
+        if (!id) continue;
+
+        const propertyName = property
+            .slice(1)
+            .toLowerCase();
+
+        if (!groups.has(id)) {
+            groups.set(id, {});
+        }
+
+        groups.get(id)![propertyName] = rawValue.trim();
+    }
+
+    return groups;
 }
 
-function timeMachineVolume(index: 1 | 2): TimeMachineVolumeConfig {
-    const prefix = `TIME_MACHINE_VOLUME_${index}`;
+function getServices(): DashboardService[] {
+    const groups = getEnvironmentGroups(
+        SERVICE_PREFIX,
+        SERVICE_PROPERTIES,
+    );
 
-    return {
-        id: process.env[`${prefix}_ID`]!.trim(),
-        name: process.env[`${prefix}_NAME`]!.trim(),
-        description: process.env[`${prefix}_DESCRIPTION`]!.trim(),
-        path: process.env[`${prefix}_PATH`]!.trim(),
-        hostId: process.env[`${prefix}_HOST_ID`]!.trim(),
-    };
+    return Array.from(groups.entries())
+        .map(([id, config]) => ({
+            id,
+            config,
+        }))
+        .filter(({ config }) => Boolean(config.url))
+        .map(({ id, config }) => ({
+            name: config.name || id,
+            url: config.url,
+            desc: config.description || "",
+            tags: config.tags
+                ? config.tags
+                    .split(",")
+                    .map(tag => tag.trim())
+                    .filter(Boolean)
+                : [],
+        }));
+}
+
+function getTimeMachineVolumes(): TimeMachineVolumeConfig[] {
+    const volumes = new Map<number, TimeMachineVolumeConfig>();
+
+    const pattern = /^TIME_MACHINE_VOLUME_(\d+)_(ID|NAME|DESCRIPTION|PATH|HOST_ID)$/;
+
+    for (const [key, rawValue] of Object.entries(process.env)) {
+        if (!rawValue?.trim()) continue;
+
+        const match = key.match(pattern);
+
+        if (!match) continue;
+
+        const index = Number(match[1]);
+        const property = match[2];
+
+        if (!volumes.has(index)) {
+            volumes.set(index, {
+                id: "",
+                name: "",
+                description: "",
+                path: "",
+                hostId: "",
+            });
+        }
+
+        const volume = volumes.get(index)!;
+        const value = rawValue.trim();
+
+        switch (property) {
+            case "ID":
+                volume.id = value;
+                break;
+
+            case "NAME":
+                volume.name = value;
+                break;
+
+            case "DESCRIPTION":
+                volume.description = value;
+                break;
+
+            case "PATH":
+                volume.path = value;
+                break;
+
+            case "HOST_ID":
+                volume.hostId = value;
+                break;
+        }
+    }
+
+    return Array.from(volumes.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([, volume]) => volume)
+        .filter(volume => Boolean(volume.id));
 }
 
 export async function GET() {
-    await headers();
-
-    const host = process.env.LAN_IP!.trim();
-
-    const services: DashboardService[] = [
-        {
-            name: "Jellyfin",
-            url: serviceUrl("DASHBOARD_JELLYFIN_URL", "http", "JELLYFIN_PORT", host),
-            desc: "Filmes e séries.",
-            tags: ["media"],
-        },
-        {
-            name: "Transmission",
-            url: serviceUrl("DASHBOARD_TRANSMISSION_URL", "http", "TRANSMISSION_PORT", host),
-            desc: "Gerenciador de Torrents.",
-            tags: ["media"],
-        },
-        {
-            name: "Home Assistant",
-            url: serviceUrl("DASHBOARD_HOME_ASSISTANT_URL", "http", "HOME_ASSISTANT_PORT", host),
-            desc: "Gerenciador de IoT.",
-            tags: ["iot"],
-        },
-        {
-            name: "go2rtc",
-            url: serviceUrl("DASHBOARD_GO2RTC_URL", "http", "GO2RTC_PORT", host),
-            desc: "Câmeras.",
-            tags: ["iot"],
-        },
-        {
-            name: "Cockpit",
-            url: serviceUrl("DASHBOARD_COCKPIT_URL", "https", "COCKPIT_PORT", host),
-            desc: "Painel do Fedora Server.",
-            tags: ["ops"],
-        },
-        {
-            name: "Portainer",
-            url: serviceUrl("DASHBOARD_PORTAINER_URL", "https", "PORTAINER_PORT", host),
-            desc: "Administração de Containers.",
-            tags: ["ops"],
-        },
-        {
-            name: "Adguard Home",
-            url: serviceUrl("DASHBOARD_ADGUARD_URL", "http", "ADGUARD_PORT", host),
-            desc: "Bloqueador de Anúncios.",
-            tags: ["ops"],
-        },
-    ];
-
     const config: DashboardConfig = {
-        services,
+        services: getServices(),
 
         samba: {
-            url: process.env.FILE_DROP_SMB_URL!.trim(),
-            windowsPath: process.env.FILE_DROP_WINDOWS_PATH!.trim(),
+            url: process.env.FILE_DROP_SMB_URL?.trim() ?? "",
+            windowsPath: process.env.FILE_DROP_WINDOWS_PATH?.trim() ?? "",
         },
 
-        timeMachineVolumes: [
-            timeMachineVolume(1),
-            timeMachineVolume(2),
-        ],
+        timeMachineVolumes: getTimeMachineVolumes(),
     };
 
     return Response.json(config, {

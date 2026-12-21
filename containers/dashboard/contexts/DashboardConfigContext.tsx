@@ -10,31 +10,53 @@ import {
 
 import type { DashboardConfig } from "@/types/layout";
 
-const DashboardConfigContext = createContext<DashboardConfig | null>(null);
+const EMPTY_CONFIG: DashboardConfig = {
+    services: [],
+    samba: {
+        url: "",
+        windowsPath: "",
+    },
+    timeMachineVolumes: [],
+};
 
-export function DashboardConfigProvider({ children }: { children: ReactNode }) {
-    const [config, setConfig] = useState<DashboardConfig | null>(null);
+const DashboardConfigContext = createContext<DashboardConfig>(EMPTY_CONFIG);
+
+export function DashboardConfigProvider({
+    children,
+}: {
+    children: ReactNode;
+}) {
+    const [config, setConfig] = useState<DashboardConfig>(EMPTY_CONFIG);
 
     useEffect(() => {
-        let active = true;
+        const controller = new AbortController();
 
-        fetch("/api/config", { cache: "no-store" })
-            .then(response => {
-                if (!response.ok) throw new Error("Dashboard config unavailable");
-                return response.json() as Promise<DashboardConfig>;
-            })
-            .then(value => {
-                if (active) setConfig(value);
-            })
-            .catch(() => {
-                if (active) {
-                    setConfig({ services: [], samba: { url: "", windowsPath: "" }, timeMachineVolumes: [] });
+        async function loadConfig() {
+            try {
+                const response = await fetch("/api/config", {
+                    cache: "no-store",
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error("Dashboard config unavailable");
                 }
-            });
 
-        return () => {
-            active = false;
-        };
+                const value = (await response.json()) as DashboardConfig;
+
+                setConfig(value);
+            } catch (error) {
+                if (error instanceof Error && error.name === "AbortError") {
+                    return;
+                }
+
+                console.error("Failed to load dashboard config:", error);
+            }
+        }
+
+        loadConfig();
+
+        return () => controller.abort();
     }, []);
 
     return (

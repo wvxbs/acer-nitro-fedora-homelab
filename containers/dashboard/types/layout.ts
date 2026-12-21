@@ -1,5 +1,11 @@
 import type React from "react";
-import type { DiskMetrics, DiskFilesystem } from "./metrics";
+
+import type {
+    DiskFilesystem,
+    DiskMetrics,
+} from "./metrics";
+
+// Layout
 
 export interface ContainerProps {
     children: React.ReactNode;
@@ -11,6 +17,7 @@ export interface CardProps {
     title?: string;
     desc?: string;
     subtitle?: string;
+
     expandedClassName?: string;
     fullExpandedClassName?: string;
     className?: string;
@@ -37,6 +44,12 @@ export interface CardProps {
     canExpand?: boolean;
 }
 
+export interface ManagedCardProps extends CardProps {
+    id: string;
+}
+
+// Components
+
 export interface VolumeCardProps extends CardProps {
     name: string;
     description: string;
@@ -44,10 +57,15 @@ export interface VolumeCardProps extends CardProps {
     filesystem: DiskFilesystem | undefined;
 }
 
+export interface DiskCardProps extends CardProps {
+    name: string;
+    hostId: string;
+}
+
 export interface LinkCardProps extends CardProps {
     href?: string;
-    tags?: string[];
     url?: string;
+    tags?: string[];
 }
 
 export interface ButtonProps {
@@ -72,6 +90,27 @@ export interface ProgressBarProps {
     label?: string;
     suffix?: string;
 }
+
+export interface MetricValueProps {
+    label: string;
+    value: string;
+    children?: React.ReactNode;
+}
+
+export interface ChartSeries {
+    id: string;
+    label: string;
+    value: number | null | undefined;
+    color: string;
+}
+
+export interface ChartProps {
+    series: ChartSeries[];
+    formatValue?: (value: number) => string;
+    maxPoints?: number;
+}
+
+// Configuration
 
 export interface RouteConfig {
     id?: string;
@@ -105,9 +144,7 @@ export interface DashboardConfig {
     timeMachineVolumes: TimeMachineVolumeConfig[];
 }
 
-export interface ManagedCardProps extends CardProps {
-    id: string;
-}
+// UI
 
 export type PillVariant =
     | "default"
