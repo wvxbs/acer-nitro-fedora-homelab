@@ -4,8 +4,12 @@ import type {
     TimeMachineVolumeConfig,
 } from "@/types/layout";
 
+// A configuração depende das variáveis disponíveis em runtime.
+// Impede a pré-renderização durante o build da imagem.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 const SERVICE_PREFIX = "DASHBOARD_SERVICE_";
-const TIME_MACHINE_PREFIX = "TIME_MACHINE_VOLUME_";
 
 const SERVICE_PROPERTIES = [
     "_DESCRIPTION",
@@ -13,12 +17,6 @@ const SERVICE_PROPERTIES = [
     "_TAGS",
     "_URL",
 ] as const;
-
-type ServiceProperty =
-    | "description"
-    | "name"
-    | "tags"
-    | "url";
 
 function getEnvironmentGroups(
     prefix: string,
@@ -85,7 +83,8 @@ function getServices(): DashboardService[] {
 function getTimeMachineVolumes(): TimeMachineVolumeConfig[] {
     const volumes = new Map<number, TimeMachineVolumeConfig>();
 
-    const pattern = /^TIME_MACHINE_VOLUME_(\d+)_(ID|NAME|DESCRIPTION|PATH|HOST_ID)$/;
+    const pattern =
+        /^TIME_MACHINE_VOLUME_(\d+)_(ID|NAME|DESCRIPTION|PATH|HOST_ID)$/;
 
     for (const [key, rawValue] of Object.entries(process.env)) {
         if (!rawValue?.trim()) continue;
@@ -145,7 +144,8 @@ export async function GET() {
 
         samba: {
             url: process.env.FILE_DROP_SMB_URL?.trim() ?? "",
-            windowsPath: process.env.FILE_DROP_WINDOWS_PATH?.trim() ?? "",
+            windowsPath:
+                process.env.FILE_DROP_WINDOWS_PATH?.trim() ?? "",
         },
 
         timeMachineVolumes: getTimeMachineVolumes(),
