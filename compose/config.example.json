@@ -1,0 +1,26 @@
+{
+  "security": {
+    "metricsToken": "CHANGE_ME"
+  },
+  "dashboard": {
+    "services": [
+      { "name": "Jellyfin", "url": "http://192.0.2.10:8096", "description": "Filmes e séries", "tags": ["media"] },
+      { "name": "Cockpit", "url": "https://192.0.2.10:9090", "description": "Gerenciamento do host", "tags": ["ops"] }
+    ],
+    "samba": {
+      "url": "smb://192.0.2.11/Drop",
+      "windowsPath": "\\\\192.0.2.11\\Drop"
+    },
+    "storage": [
+      { "id": "drop", "name": "Drop", "description": "Diretório de arquivos", "url": "smb://192.0.2.10/Drop", "bonjour": "Nitro Homelab" },
+      { "id": "nas-example", "name": "NAS exemplo", "description": "Compartilhamento SMB", "url": "smb://192.0.2.11/NAS%20exemplo", "bonjour": "Servidor de Arquivos" }
+    ]
+  },
+  "hosts": [
+    { "id": "nitro-homelab", "name": "Nitro Homelab", "metricsUrl": "http://192.0.2.10:9108/metrics" },
+    { "id": "file-server", "name": "Servidor de arquivos", "metricsUrl": "http://192.0.2.11:9108/metrics" }
+  ],
+  "timeMachine": [
+    { "id": "backup-example", "name": "Backup exemplo", "description": "Volume de exemplo", "path": "/srv/backups/time-machine/example", "hostId": "nitro-homelab" }
+  ]
+}

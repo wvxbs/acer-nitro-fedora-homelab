@@ -1,4 +1,5 @@
 import { connection, NextResponse } from "next/server";
+import { readFile, stat } from "node:fs/promises";
 
 import type {
     HostMetrics,
@@ -8,57 +9,29 @@ import type {
 } from "@/types/metrics";
 
 interface MetricsSource {
-    key: string;
-    url: string;
+    metricsUrl: string;
     id: string;
     name: string;
 }
 
 interface TimeMachineVolume {
-    index: number;
     id: string;
     hostId: string;
 }
 
-function getSources(): MetricsSource[] {
-    return Object.entries(process.env)
-        .filter(([key]) => /^HOST_METRICS_URL\d*$/.test(key))
-        .map(([key, value]) => {
-            const suffix = key.replace("HOST_METRICS_URL", "");
-            const name = process.env[`HOST_METRICS_NAME${suffix}`]!.trim();
-
-            return {
-                key,
-                url: value!.trim(),
-                id: name,
-                name,
-            };
-        })
-        .sort((a, b) => {
-            const orderA = Number(a.key.replace("HOST_METRICS_URL", "") || 1);
-            const orderB = Number(b.key.replace("HOST_METRICS_URL", "") || 1);
-
-            return orderA - orderB;
-        });
+interface AppConfig {
+    security?: { metricsToken?: string };
+    hosts?: MetricsSource[];
+    timeMachine?: TimeMachineVolume[];
 }
 
-function getTimeMachineVolumes(): TimeMachineVolume[] {
-    return Object.keys(process.env)
-        .filter(key => /^TIME_MACHINE_VOLUME_\d+_ID$/.test(key))
-        .map(key => {
-            const index = Number(
-                key.match(/^TIME_MACHINE_VOLUME_(\d+)_ID$/)![1],
-            );
+async function readConfig(): Promise<AppConfig> {
+    const configuredPath = process.env.HOMELAB_CONFIG_FILE ?? "/etc/homelab/config.json";
+    const path = await stat(configuredPath)
+        .then(info => info.isFile() ? configuredPath : "/etc/homelab/config.example.json")
+        .catch(() => "/etc/homelab/config.example.json");
 
-            const prefix = `TIME_MACHINE_VOLUME_${index}`;
-
-            return {
-                index,
-                id: process.env[`${prefix}_ID`]!.trim(),
-                hostId: process.env[`${prefix}_HOST_ID`]!.trim(),
-            };
-        })
-        .sort((a, b) => a.index - b.index);
+    return JSON.parse(await readFile(path, "utf8")) as AppConfig;
 }
 
 function isValidMetricsPayload(data: unknown): data is MetricsProps {
@@ -70,10 +43,9 @@ function isValidMetricsPayload(data: unknown): data is MetricsProps {
 
     return Boolean(
         metrics.cpu &&
-        metrics.ram &&
-        metrics.network &&
-        metrics.disks &&
-        typeof metrics.disks === "object",
+        typeof metrics.cpu === "object" &&
+        metrics.timeMachine &&
+        typeof metrics.timeMachine === "object",
     );
 }
 
@@ -106,15 +78,15 @@ function normalizeTimeMachine(
 export async function GET() {
     await connection();
     
-    const token = process.env.HOST_METRICS_TOKEN!.trim();
-
-    const sources = getSources();
-    const configuredVolumes = getTimeMachineVolumes();
+    const config = await readConfig();
+    const token = config.security?.metricsToken?.trim() ?? "";
+    const sources = config.hosts ?? [];
+    const configuredVolumes = config.timeMachine ?? [];
 
     const results = await Promise.all(
         sources.map(async (source): Promise<HostMetrics | null> => {
             try {
-                const response = await fetch(source.url, {
+                const response = await fetch(source.metricsUrl, {
                     headers: {
                         Authorization: `Bearer ${token}`,
                     },
@@ -124,7 +96,7 @@ export async function GET() {
 
                 if (!response.ok) {
                     console.error(
-                        `[Metrics API] ${source.key}: HTTP ${response.status}`,
+                        `[Metrics API] ${source.id}: HTTP ${response.status}`,
                     );
 
                     return null;
@@ -134,7 +106,7 @@ export async function GET() {
 
                 if (!isValidMetricsPayload(data)) {
                     console.error(
-                        `[Metrics API] ${source.key}: invalid metrics payload`,
+                        `[Metrics API] ${source.id}: invalid metrics payload`,
                     );
 
                     return null;
@@ -146,13 +118,6 @@ export async function GET() {
                     configuredVolumes,
                 );
 
-                console.info(
-                    `[Metrics API] ${source.key} (${source.id}): ` +
-                    `Time Machine volumes: ${
-                        Object.keys(timeMachine).join(", ") || "none"
-                    }`,
-                );
-
                 return {
                     ...data,
                     id: source.id,
@@ -160,7 +125,7 @@ export async function GET() {
                     timeMachine,
                 };
             } catch (error) {
-                console.error(`[Metrics API] ${source.key}:`, error);
+                console.error(`[Metrics API] ${source.id}:`, error);
 
                 return null;
             }

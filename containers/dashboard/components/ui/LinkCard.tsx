@@ -4,6 +4,7 @@ import Card from "@/components/ui/Card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { LinkCardProps } from "@/types/layout";
 import Pill from "./Pill";
+import Button from "@/components/ui/Button";
 
 export default function LinkCard({
     id,
@@ -16,6 +17,38 @@ export default function LinkCard({
     const { t } = useLanguage();
     const serviceDescriptions = t.services as Record<string, string>;
     const resolvedDesc = (id && serviceDescriptions[id]) || desc;
+    const resolvedUrl = url ?? "—";
+    const protocol = url?.split(":", 1)[0]?.toUpperCase() ?? "LINK";
+
+    const urlBlock = (
+        <code className="
+            select-text block min-w-0 break-all rounded-xl p-3
+            text-sm text-neutral-900 dark:text-white
+        ">
+            {resolvedUrl}
+        </code>
+    );
+
+    const tagsBlock = tags.length > 0 ? (
+        <div className="select-none flex flex-wrap gap-2">
+            <Pill variant="accent">{protocol}</Pill>
+            {tags.map(tag => (
+                <Pill key={tag} variant="neutral">
+                    #{tag}
+                </Pill>
+            ))}
+        </div>
+    ) : (
+        <div className="select-none">
+            <Pill variant="accent">{protocol}</Pill>
+        </div>
+    );
+
+    const openButton = url ? (
+        <Button href={url} variant="outline">
+            {t.services.open}
+        </Button>
+    ) : null;
 
     return (
         <Card
@@ -27,48 +60,22 @@ export default function LinkCard({
             canMinimize={false}
             canExpand={false}
             basicContent={
-                <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    draggable={false}
-                    className="
-                        break-all text-sm
-                        text-[var(--accent-700)]
-                        underline
-                        dark:text-[var(--accent-500)]
-                    "
-                >
-                    {url}
-                </a>
+                <div className="flex min-w-0 flex-col gap-3">
+                    {urlBlock}
+                    <div className="flex items-center justify-between gap-3">
+                        {tagsBlock}
+                        {openButton}
+                    </div>
+                </div>
             }
         >
-            <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                draggable={false}
-                className="
-                    break-all text-sm
-                    text-neutral-900
-                    underline decoration-transparent
-                    transition-colors duration-200
-                    hover:decoration-current
-                    dark:text-white
-                "
-            >
-                {url}
-            </a>
-
-            {tags.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                    {tags.map(tag => (
-                        <Pill key={tag}>
-                            #{tag}
-                        </Pill>
-                    ))}
+            <div className="flex flex-col gap-4">
+                {urlBlock}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    {tagsBlock}
+                    {openButton}
                 </div>
-            )}
+            </div>
         </Card>
     );
 }

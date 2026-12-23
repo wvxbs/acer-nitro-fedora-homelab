@@ -9,8 +9,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import Pill from "@/components/ui/Pill";
 import { formatBytes } from "@/lib/format";
 
-const ACTIVITY_THRESHOLD = 64 * 1024;
-
 interface BackupCardProps extends VolumeCardProps {
     hostId: string;
     volumeId: string;
@@ -30,21 +28,19 @@ export default function BackupCard({
     id,
     name,
     description,
-    disk,
-    filesystem,
     ...cardProps
 }: BackupCardProps) {
     const tm = useTimeMachineMetrics(hostId, volumeId);
     const { t, format } = useLanguage();
-    const io = disk?.io;
+    const io = tm?.io;
+    const filesystem = tm?.filesystem;
 
     const read = io?.readBytesPerSec;
     const write = io?.writeBytesPerSec;
 
     const hasIO = read != null && write != null;
 
-    const isActive =
-        hasIO && (read > ACTIVITY_THRESHOLD || write > ACTIVITY_THRESHOLD);
+    const isActive = tm?.active === true;
 
     const percent = filesystem?.percent ?? null;
     const capacityAvailable = filesystem != null;
@@ -141,9 +137,7 @@ export default function BackupCard({
                 </span>
 
                 <span>
-                    {disk?.name
-                        ? `${disk.name.toUpperCase()}${filesystem ? ` (${filesystem.mountpoint})` : ""}`
-                        : t.monitoring.timeMachine.diskNotDetected}
+                    {tm?.path ?? ""}
                 </span>
             </div>
         </div>
@@ -218,9 +212,6 @@ export default function BackupCard({
                             {formatRate(read)}
                         </span>
 
-                        <span className="text-xs text-gray-500 dark:text-zinc-400">
-                            {io?.readIOPS?.toFixed(0) ?? "—"} IOPS
-                        </span>
                     </div>
 
                     <div className="flex flex-col gap-1">
@@ -233,14 +224,11 @@ export default function BackupCard({
                             {formatRate(write)}
                         </span>
 
-                        <span className="text-xs text-gray-500 dark:text-zinc-400">
-                            {io?.writeIOPS?.toFixed(0) ?? "—"} IOPS
-                        </span>
                     </div>
                 </div>
             </section>
 
-            {!disk && (
+            {!filesystem && (
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
                     {t.monitoring.timeMachine.waitingCollector}
                 </p>

@@ -47,7 +47,13 @@
     "windowsLabel": "Windows",
     "openShare": "Try opening share"
   },
+  "storage": {
+    "title": "Storage",
+    "description": "Network shares available",
+    "open": "Open"
+  },
   "services": {
+    "open": "Open service",
     "Jellyfin": "Movies and TV shows.",
     "Transmission": "Torrent manager.",
     "Home Assistant": "IoT manager.",
@@ -60,24 +66,10 @@
     "waitingTelemetry": "Waiting for telemetry from metrics-agent...",
     "cpu": {
       "title": "CPU",
-      "subtitle": "Processor · RAM",
-      "ramLabel": "RAM",
-      "usage": "Usage",
+      "subtitle": "Power · Temperature · Clock",
       "frequency": "Frequency",
       "temperature": "Temperature",
-      "power": "Power",
-      "ramInUse": "RAM in use",
-      "ramUsageLabel": "Memory usage",
-      "loadAndProcesses": "Load and processes",
-      "load1m": "Load average · 1 min",
-      "load5m": "Load average · 5 min",
-      "load15m": "Load average · 15 min",
-      "processes": "Processes",
-      "threads": "Threads",
-      "running": "Running",
-      "blocked": "Blocked",
-      "perCoreUsage": "Per-core usage",
-      "coreTitle": "Core {core}"
+      "power": "Power"
     },
     "gpu": {
       "title": "GPU",
@@ -96,21 +88,6 @@
       "memoryController": "Memory controller",
       "encoder": "Encoder",
       "decoder": "Decoder"
-    },
-    "network": {
-      "title": "Network",
-      "subtitle": "Network interfaces",
-      "rx": "Download",
-      "tx": "Upload",
-      "totalRx": "Total received",
-      "totalTx": "Total sent",
-      "monitoredInterfaces": "Monitored interfaces",
-      "noInterfaces": "No interfaces identified.",
-      "ethernet": "Ethernet",
-      "wifi": "Wi-Fi",
-      "fullDuplex": "Full Duplex",
-      "halfDuplex": "Half Duplex",
-      "linkSpeed": "Link speed"
     },
     "timeMachine": {
       "active": "Activity detected",
@@ -133,49 +110,6 @@
       "todayAt": "today at {time}",
       "yesterdayAt": "yesterday at {time}",
       "dateAt": "{date} at {time}"
-    },
-    "disk": {
-      "usedSpace": "Used space",
-      "diskUsage": "Disk utilization",
-      "capacity": "Capacity",
-      "temperature": "Temperature",
-      "read": "Read",
-      "write": "Write",
-      "smartState": "SMART status",
-      "smartFailed": "Failed",
-      "smartAvailable": "Available",
-      "smartStandby": "Standby",
-      "smartUnsupported": "Unsupported",
-      "smartUnavailable": "Unavailable",
-      "smartDiagnostics": "SMART diagnostics",
-      "powerOnHours": "Power-on hours",
-      "estimatedWear": "Estimated wear",
-      "availableSpare": "Available spare",
-      "criticalWarning": "Critical warning",
-      "dataWritten": "Data written",
-      "dataRead": "Data read",
-      "reallocatedSectors": "Reallocated sectors",
-      "pendingSectors": "Pending sectors",
-      "uncorrectableSectors": "Uncorrectable sectors",
-      "ioActivity": "Cumulative I/O activity",
-      "totalRead": "Total read",
-      "totalWritten": "Total written",
-      "partitionsTitle": "Partitions ({count})",
-      "noPartitions": "No mounted partitions identified.",
-      "unknownFilesystem": "Unknown filesystem",
-      "mountpoint": "Mountpoint",
-      "occupancy": "Occupancy",
-      "used": "Used",
-      "free": "Free",
-      "total": "Total",
-      "alerts": {
-        "smartFail": "SMART reported failure",
-        "nvmeCritical": "NVMe critical warning",
-        "pendingSectors": "{count} pending sectors",
-        "uncorrectableSectors": "{count} uncorrectable sectors",
-        "highTemp": "High temperature",
-        "smartStandby": "SMART not queried: disk in standby"
-      }
     }
   },
   "settings": {

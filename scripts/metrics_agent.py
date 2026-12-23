@@ -10,9 +10,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
-CONFIG_FILE = Path(os.environ.get("HOMELAB_CONFIG_FILE", "config.json"))
-if not CONFIG_FILE.is_file():
-    CONFIG_FILE = Path(__file__).resolve().parents[1] / "compose" / "config.json"
+CONFIG_CANDIDATES = [
+    Path(os.environ["HOMELAB_CONFIG_FILE"])
+    if os.environ.get("HOMELAB_CONFIG_FILE") else None,
+    Path("/etc/nitro-metrics-agent/config.json"),
+    Path(__file__).with_name("config.json"),
+    Path(__file__).resolve().parents[1] / "compose" / "config.json",
+    Path(__file__).resolve().parents[1] / "compose" / "config.example.json",
+]
+CONFIG_FILE = next(
+    (path for path in CONFIG_CANDIDATES if path and path.is_file()),
+    None,
+)
+if CONFIG_FILE is None:
+    raise RuntimeError(
+        "No configuration file found. Set HOMELAB_CONFIG_FILE or install "
+        "/etc/nitro-metrics-agent/config.json."
+    )
 CONFIG = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
 TOKEN = CONFIG.get("security", {}).get("metricsToken", "")
 GPU_ENABLED = shutil.which("nvidia-smi") is not None

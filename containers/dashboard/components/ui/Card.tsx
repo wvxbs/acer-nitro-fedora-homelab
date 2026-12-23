@@ -182,6 +182,7 @@ export default function Card({
                 glass-card
                 min-w-0 w-full h-fit
                 rounded-xl p-4
+                select-none
 
                 transition-[opacity,box-shadow,border-color,background-color]
                 duration-300 ease-in-out

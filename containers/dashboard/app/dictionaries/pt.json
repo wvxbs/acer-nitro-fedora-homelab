@@ -47,7 +47,13 @@
     "windowsLabel": "Windows",
     "openShare": "Tentar abrir compartilhamento"
   },
+  "storage": {
+    "title": "Armazenamento",
+    "description": "Compartilhamentos disponíveis na rede",
+    "open": "Abrir"
+  },
   "services": {
+    "open": "Abrir serviço",
     "Jellyfin": "Filmes e séries.",
     "Transmission": "Gerenciador de Torrents.",
     "Home Assistant": "Gerenciador de IoT.",
@@ -60,24 +66,10 @@
     "waitingTelemetry": "Aguardando telemetria do metrics-agent...",
     "cpu": {
       "title": "CPU",
-      "subtitle": "Processador · Memória RAM",
-      "ramLabel": "RAM",
-      "usage": "Utilização",
+      "subtitle": "Consumo · Temperatura · Clock",
       "frequency": "Frequência",
       "temperature": "Temperatura",
-      "power": "Consumo",
-      "ramInUse": "RAM em uso",
-      "ramUsageLabel": "Utilização da memória",
-      "loadAndProcesses": "Carga e processos",
-      "load1m": "Load average · 1 min",
-      "load5m": "Load average · 5 min",
-      "load15m": "Load average · 15 min",
-      "processes": "Processos",
-      "threads": "Threads",
-      "running": "Em execução",
-      "blocked": "Bloqueados",
-      "perCoreUsage": "Utilização por núcleo",
-      "coreTitle": "Núcleo {core}"
+      "power": "Consumo"
     },
     "gpu": {
       "title": "GPU",
@@ -96,21 +88,6 @@
       "memoryController": "Controladora de memória",
       "encoder": "Encoder",
       "decoder": "Decoder"
-    },
-    "network": {
-      "title": "Rede",
-      "subtitle": "Interfaces de rede",
-      "rx": "Recebimento",
-      "tx": "Envio",
-      "totalRx": "Total recebido",
-      "totalTx": "Total enviado",
-      "monitoredInterfaces": "Interfaces monitoradas",
-      "noInterfaces": "Nenhuma interface identificada.",
-      "ethernet": "Ethernet",
-      "wifi": "Wi-Fi",
-      "fullDuplex": "Full Duplex",
-      "halfDuplex": "Half Duplex",
-      "linkSpeed": "Velocidade do link"
     },
     "timeMachine": {
       "active": "Atividade detectada",
@@ -133,49 +110,6 @@
       "todayAt": "hoje às {time}",
       "yesterdayAt": "ontem às {time}",
       "dateAt": "{date} às {time}"
-    },
-    "disk": {
-      "usedSpace": "Espaço utilizado",
-      "diskUsage": "Utilização do disco",
-      "capacity": "Capacidade",
-      "temperature": "Temperatura",
-      "read": "Leitura",
-      "write": "Escrita",
-      "smartState": "Estado SMART",
-      "smartFailed": "Falha",
-      "smartAvailable": "Disponível",
-      "smartStandby": "Standby",
-      "smartUnsupported": "Não suportado",
-      "smartUnavailable": "Indisponível",
-      "smartDiagnostics": "Diagnóstico SMART",
-      "powerOnHours": "Horas ligadas",
-      "estimatedWear": "Desgaste estimado",
-      "availableSpare": "Reserva disponível",
-      "criticalWarning": "Aviso crítico",
-      "dataWritten": "Dados gravados",
-      "dataRead": "Dados lidos",
-      "reallocatedSectors": "Setores realocados",
-      "pendingSectors": "Setores pendentes",
-      "uncorrectableSectors": "Setores irrecuperáveis",
-      "ioActivity": "Atividade acumulada de I/O",
-      "totalRead": "Total lido",
-      "totalWritten": "Total escrito",
-      "partitionsTitle": "Partições ({count})",
-      "noPartitions": "Nenhuma partição montada identificada.",
-      "unknownFilesystem": "Filesystem desconhecido",
-      "mountpoint": "Montagem",
-      "occupancy": "Ocupação",
-      "used": "Utilizado",
-      "free": "Livre",
-      "total": "Total",
-      "alerts": {
-        "smartFail": "SMART reportou falha",
-        "nvmeCritical": "Aviso crítico NVMe",
-        "pendingSectors": "{count} setores pendentes",
-        "uncorrectableSectors": "{count} setores irrecuperáveis",
-        "highTemp": "Temperatura elevada",
-        "smartStandby": "SMART não consultado: disco em standby"
-      }
     }
   },
   "settings": {

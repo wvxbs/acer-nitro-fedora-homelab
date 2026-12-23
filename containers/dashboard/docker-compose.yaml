@@ -9,9 +9,14 @@ services:
     env_file:
       - ../../compose/.env
 
+    environment:
+      HOMELAB_CONFIG_FILE: /etc/homelab/config.json
+
     volumes:
       - .:/app
       - /app/node_modules
+      - ../../compose/config.json:/etc/homelab/config.json:ro
+      - ../../compose/config.example.json:/etc/homelab/config.example.json:ro
 
     ports:
       - "3000:3000"

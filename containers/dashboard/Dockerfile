@@ -10,7 +10,7 @@ RUN yarn install
 
 COPY . .
 
-RUN yarn run build \
+RUN yarn run build --webpack \
     && test -f .next/standalone/server.js \
     && if [ -d public ]; then cp -r public .next/standalone/; fi \
     && if [ -d .next/static ]; then mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/; fi

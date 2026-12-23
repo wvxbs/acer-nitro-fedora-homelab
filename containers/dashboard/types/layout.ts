@@ -1,9 +1,5 @@
 import type React from "react";
 
-import type {
-    DiskFilesystem,
-    DiskMetrics,
-} from "./metrics";
 
 // Layout
 
@@ -53,14 +49,8 @@ export interface ManagedCardProps extends CardProps {
 export interface VolumeCardProps extends CardProps {
     name: string;
     description: string;
-    disk: DiskMetrics | undefined;
-    filesystem: DiskFilesystem | undefined;
 }
 
-export interface DiskCardProps extends CardProps {
-    name: string;
-    hostId: string;
-}
 
 export interface LinkCardProps extends CardProps {
     href?: string;
@@ -138,9 +128,19 @@ export interface SambaConfig {
     windowsPath: string;
 }
 
+export interface StorageLink {
+    id: string;
+    name: string;
+    description?: string;
+    url: string;
+    windowsPath?: string;
+    bonjour: string;
+}
+
 export interface DashboardConfig {
     services: DashboardService[];
     samba: SambaConfig;
+    storage: StorageLink[];
     timeMachineVolumes: TimeMachineVolumeConfig[];
 }
 

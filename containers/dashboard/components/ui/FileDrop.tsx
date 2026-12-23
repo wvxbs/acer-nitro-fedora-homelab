@@ -28,7 +28,7 @@ export default function FileDrop({ id = "file-drop", ...cardProps }: CardProps) 
                 </p>
 
                 <code className="
-                    block break-all rounded-xl p-3
+                    select-text block break-all rounded-xl p-3
                     text-sm text-neutral-900 dark:text-white
                 ">
                     {smb.url}

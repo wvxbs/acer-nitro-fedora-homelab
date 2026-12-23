@@ -5,15 +5,18 @@ Repositório dos serviços do homelab mantidos em Docker Compose, da dashboard e
 ## Componentes
 
 - `compose/docker-compose.yml`: serviços e configurações dos containers.
-- `compose/.env.example`: modelo público das variáveis de configuração.
-- `compose/.env`: configuração privada da instalação, ignorada pelo Git e compartilhada pelo Compose, dashboard e coletor.
+- `compose/.env.example`: modelo público das poucas variáveis necessárias pelo Compose.
+- `compose/config.example.json`: modelo público da configuração declarativa da dashboard, hosts de métricas e volumes.
+- `compose/.env` e `compose/config.json`: configuração privada da instalação, ignorada pelo Git e compartilhada pelo Compose, dashboard e coletor.
 - `containers/dashboard/`: aplicação web e configuração de desenvolvimento.
-- `scripts/metrics_agent.py`: coletor do host, exposto na porta 9108 e protegido por `HOST_METRICS_TOKEN`.
+- `scripts/metrics_agent.py`: coletor do host, exposto na porta 9108 e protegido pelo token do `config.json`.
 - `containers/rclone-biblioteca/`: imagem auxiliar construída pelo serviço `rclone-biblioteca` no Compose.
 
 O `rclone-biblioteca` monta a pasta remota em `ONEDRIVE_MOUNT_PATH`, definida no host. `RCLONE_CONFIG_PATH` pode apontar para o arquivo `rclone.conf` ou para a pasta que contém esse arquivo; a montagem é somente para leitura. O mount FUSE é somente leitura; o Jellyfin recebe apenas essa pasta e só inicia depois que o healthcheck confirmar o mount.
 
-Toda configuração específica do host fica em `compose/.env`: IP e portas dos serviços, compartilhamento Samba e nomes, IDs, descrições e caminhos dos backups. A dashboard lê esses valores pela API de configuração em runtime. O coletor lê `HOST_METRICS_TOKEN` e os IDs/caminhos de backup do mesmo arquivo; variáveis já definidas pelo systemd têm precedência. O `.env.example` contém somente valores de exemplo. Copie-o uma vez para `compose/.env` e mantenha esse arquivo privado no servidor.
+Os dados repetidos da instalação ficam em arrays no `compose/config.json`: serviços, hosts de métricas, compartilhamentos SMB e volumes do Time Machine. O `.env` contém somente valores consumidos diretamente pelo Compose: caminhos, portas, Rclone, timezone e parâmetros do Minecraft. Copie `compose/.env.example` para `.env` e `compose/config.example.json` para `config.json`; mantenha os dois arquivos privados no servidor.
+
+Não adicione variáveis como `DASHBOARD_SERVICE_*`, `HOST_METRICS_URL2` ou `TIME_MACHINE_VOLUME_1_*`. Para adicionar um serviço, host, compartilhamento ou backup, edite o array correspondente em `config.json`.
 
 ## Operação
 
@@ -28,7 +31,7 @@ Para desenvolvimento da dashboard, use a mesma configuração:
 docker compose --env-file compose/.env -f containers/dashboard/docker-compose.yaml up
 ```
 
-O coletor precisa rodar no host com `HOST_METRICS_TOKEN` definido e acessível à dashboard pela URL configurada em `HOST_METRICS_URL`.
+O coletor precisa rodar no host com `HOMELAB_CONFIG_FILE` apontando para o mesmo `config.json` usado pela instalação. A dashboard descobre os hosts e o token diretamente desse arquivo.
 
 Para atualizar e recriar toda a stack, execute `./scripts/update-containers.sh`. O script pede confirmação, atualiza imagens, reconstrói serviços locais, aguarda os serviços iniciarem e executa `docker system prune -a`. Ele não remove volumes. A operação também inicia os perfis sob demanda, incluindo Minecraft, IoT e Waydroid.
 

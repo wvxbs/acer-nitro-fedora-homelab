@@ -1,5 +1,6 @@
 
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Script from "next/script";
 import "./globals.css";
 
@@ -8,7 +9,6 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { DashboardCardsProvider } from "@/contexts/CardsContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { DashboardConfigProvider } from "@/contexts/DashboardConfigContext";
-import type { ContainerProps } from "@/types/layout";
 
 export const metadata: Metadata = {
     title: "Homelab",
@@ -20,7 +20,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
     children,
-}: ContainerProps) {
+}: {
+    children: ReactNode;
+}) {
     return (
         <html lang="pt-BR" suppressHydrationWarning className="h-full w-full">
             <head>

@@ -16,6 +16,7 @@ const EMPTY_CONFIG: DashboardConfig = {
         url: "",
         windowsPath: "",
     },
+    storage: [],
     timeMachineVolumes: [],
 };
 

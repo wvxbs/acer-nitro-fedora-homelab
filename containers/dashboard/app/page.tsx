@@ -1,7 +1,7 @@
 "use client";
 
 import LinkCard from "@/components/ui/LinkCard";
-import FileDrop from "@/components/ui/FileDrop";
+import StorageCard from "@/components/ui/StorageCard";
 import CardContainer from "@/components/layout/CardContainer";
 import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
 
@@ -21,7 +21,13 @@ export default function Home() {
                         tags={service.tags}
                     />
                 ))}
-                <FileDrop id="file-drop" />
+                {config?.storage.map(link => (
+                    <StorageCard
+                        key={link.id}
+                        id={`storage-${link.id}`}
+                        link={link}
+                    />
+                ))}
             </CardContainer>
         </>
     );
