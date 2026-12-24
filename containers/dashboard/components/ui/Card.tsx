@@ -147,21 +147,20 @@ export default function Card({
         contentMode === "expanded"
             ? expandMode === "full"
                 ? fullExpandedClassName
-                : expandedClassName
+                : expandMode === "two"
+                    ? expandedClassName
+                    : "col-span-1"
             : "col-span-1";
-
-    const maxExpandSteps: 1 | 2 = effectiveGridColumns >= 3 ? 2 : 1;
 
     const expandTitle = !canExpand
         ? t.card.expandUnavailable
-        : expandMode === "full" ||
-            (expandMode === "two" && maxExpandSteps === 1)
+        : expandMode === "full"
             ? t.card.restoreSize
             : expandMode === "two"
                 ? t.card.expandFull
-                : maxExpandSteps === 2
+                : expandMode === "one"
                     ? t.card.expandTwo
-                    : t.card.expand;
+                    : t.card.expandOne;
 
     return (
         <article
@@ -240,7 +239,7 @@ export default function Card({
                         <button
                             type="button"
                             disabled={!canExpand}
-                            onClick={() => toggleExpanded(id!, maxExpandSteps)}
+                            onClick={() => toggleExpanded(id!)}
                             title={expandTitle}
                             aria-label={t.card.toggleExpand}
                             aria-pressed={isExpanded}

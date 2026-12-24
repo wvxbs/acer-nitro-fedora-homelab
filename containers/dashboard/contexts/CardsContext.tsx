@@ -10,7 +10,7 @@ import {
 
 const STORAGE_KEY = "homelab-dashboard-cards-v2";
 
-export type CardExpandMode = "two" | "full";
+export type CardExpandMode = "one" | "two" | "full";
 
 export interface DashboardCardsState {
     hidden: string[];
@@ -27,7 +27,7 @@ interface DashboardCardsContextValue extends DashboardCardsState {
     restoreAllCards: () => void;
 
     toggleBasic: (id: string) => void;
-    toggleExpanded: (id: string, maxSteps?: 1 | 2) => void;
+    toggleExpanded: (id: string) => void;
 
     setOrder: (page: string, order: string[]) => void;
     getOrder: (page: string) => string[];
@@ -82,7 +82,7 @@ function normalizeExpanded(
             if (
                 id.length > 0 &&
                 !basic.includes(id) &&
-                (mode === "two" || mode === "full")
+                (mode === "one" || mode === "two" || mode === "full")
             ) {
                 result[id] = mode;
             }
@@ -259,18 +259,15 @@ export function DashboardCardsProvider({
         });
     }, []);
 
-    const toggleExpanded = useCallback((id: string, maxSteps: 1 | 2 = 2) => {
+    const toggleExpanded = useCallback((id: string) => {
         updateCardsState(current => {
             const currentMode = current.expanded[id];
             const nextExpanded = { ...current.expanded };
 
-            if (!currentMode) {
-                nextExpanded[id] = "two";
-            } else if (currentMode === "two" && maxSteps === 2) {
-                nextExpanded[id] = "full";
-            } else {
-                delete nextExpanded[id];
-            }
+            if (!currentMode) nextExpanded[id] = "one";
+            else if (currentMode === "one") nextExpanded[id] = "two";
+            else if (currentMode === "two") nextExpanded[id] = "full";
+            else delete nextExpanded[id];
 
             return {
                 ...current,
