@@ -22,19 +22,17 @@ export default function StorageCard({
             canMinimize={false}
             canExpand={false}
         >
-            <div className="flex flex-col gap-5">
-                <div className="flex items-baseline justify-between gap-3">
-                    <div className="flex flex-wrap gap-2 select-none">
-                        <Pill variant="accent">Bonjour: {link.bonjour}</Pill>
-                        <Pill variant="neutral">SMB</Pill>
-                    </div>
-                    <Button href={link.url} variant="outline">
-                        {t.storage.open}
-                    </Button>
-                </div>
-                <code className="select-text break-all rounded-xl p-3 text-sm text-neutral-900 dark:text-white">
+            <div className="flex min-w-0 flex-col gap-3">
+                <code className="select-text block min-w-0 break-all rounded-xl p-3 text-sm text-neutral-900 dark:text-white">
                     {link.url}
                 </code>
+                <div className="select-none flex flex-wrap gap-2">
+                    <Pill variant="accent">Bonjour: {link.bonjour}</Pill>
+                    <Pill variant="neutral">SMB</Pill>
+                </div>
+                <Button href={link.url} variant="outline" className="w-full sm:w-auto">
+                    {t.storage.open}
+                </Button>
             </div>
         </Card>
     );

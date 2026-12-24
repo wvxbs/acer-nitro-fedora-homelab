@@ -61,10 +61,18 @@ export default function LinkCard({
     );
 
     const openButton = url ? (
-        <Button href={url} variant="outline">
+        <Button href={url} variant="outline" className="w-full sm:w-auto">
             {t.services.open}
         </Button>
     ) : null;
+
+    const linkContent = (
+        <div className="flex min-w-0 flex-col gap-3">
+            {urlBlock}
+            {tagsBlock}
+            {openButton}
+        </div>
+    );
 
     return (
         <Card
@@ -75,23 +83,9 @@ export default function LinkCard({
             canHide
             canMinimize={false}
             canExpand={false}
-            basicContent={
-                <div className="flex min-w-0 flex-col gap-3">
-                    {urlBlock}
-                    <div className="flex items-center justify-between gap-3">
-                        {tagsBlock}
-                        {openButton}
-                    </div>
-                </div>
-            }
+            basicContent={linkContent}
         >
-            <div className="flex flex-col gap-4">
-                {urlBlock}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    {tagsBlock}
-                    {openButton}
-                </div>
-            </div>
+            {linkContent}
         </Card>
     );
 }
