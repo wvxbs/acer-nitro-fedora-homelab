@@ -24,7 +24,16 @@ async function readConfig(): Promise<AppConfig> {
 
 function tokenConfig(service: DashboardService): TokenConfig | null {
     try {
-        const configured = JSON.parse(process.env.SERVICE_METRICS_TOKENS ?? "{}");
+        const raw = (process.env.SERVICE_METRICS_TOKENS ?? "{}").trim();
+        const normalized = raw
+            .replace(/^SERVICE_METRICS_TOKENS=/, "")
+            .trim();
+        const json = normalized.length >= 2 &&
+            ((normalized.startsWith("'") && normalized.endsWith("'")) ||
+                (normalized.startsWith('"') && normalized.endsWith('"')))
+            ? normalized.slice(1, -1)
+            : normalized;
+        const configured = JSON.parse(json || "{}");
         const value = configured[service.name] ?? configured[service.container ?? ""];
 
         if (typeof value === "string" && value) return { token: value };
