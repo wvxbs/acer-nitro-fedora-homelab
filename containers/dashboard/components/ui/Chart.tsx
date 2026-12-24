@@ -39,6 +39,7 @@ export default function Chart({
     series,
     formatValue = DEFAULT_FORMAT,
     maxPoints = 60,
+    title,
 }: ChartProps) {
     const [history, setHistory] = useState<{
         prevSeries: ChartSeries[];
@@ -106,7 +107,7 @@ export default function Chart({
         <section className="min-w-0">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold">
-                    {t.chart.title}
+                    {title ?? t.chart.title}
                 </h3>
 
                 <div className="flex flex-wrap gap-x-4 gap-y-2">

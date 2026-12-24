@@ -30,6 +30,7 @@
     "restoreSize": "Voltar ao tamanho normal",
     "expandFull": "Expandir para toda a grade",
     "expandTwo": "Expandir para 2 colunas",
+    "expandOne": "Expandir em 1 coluna",
     "expand": "Expandir card",
     "toggleExpand": "Alternar expansão"
   },
@@ -62,6 +63,18 @@
     "Portainer": "Administração de Containers.",
     "Adguard Home": "Bloqueador de Anúncios."
   },
+  "health": {
+    "unavailable": "Sem status"
+  },
+  "minecraft": {
+    "title": "Minecraft",
+    "description": "Estado e métricas do servidor",
+    "cpu": "CPU do container",
+    "memory": "Memória do container",
+    "players": "Jogadores",
+    "tps": "TPS",
+    "notFound": "Container não encontrado"
+  },
   "monitoring": {
     "waitingTelemetry": "Aguardando telemetria do metrics-agent...",
     "cpu": {
@@ -69,7 +82,9 @@
       "subtitle": "Consumo · Temperatura · Clock",
       "frequency": "Frequência",
       "temperature": "Temperatura",
-      "power": "Consumo"
+      "power": "Consumo",
+      "ram": "RAM",
+      "swap": "Swap"
     },
     "gpu": {
       "title": "GPU",

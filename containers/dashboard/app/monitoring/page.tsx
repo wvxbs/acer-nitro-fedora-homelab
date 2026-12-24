@@ -5,10 +5,15 @@ import Card from "@/components/ui/Card";
 import CardContainer from "@/components/layout/CardContainer";
 import Metric from "@/components/metrics/Metric";
 import ProgressBar from "@/components/ui/ProgressBar";
+import Chart from "@/components/ui/Chart";
 import GpuMetrics from "@/app/monitoring/_components/GpuMetrics";
 import BackupCard from "@/app/monitoring/_components/BackupCard";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatMetricValue } from "@/lib/format";
+import {
+    formatGigabytesFromBytes,
+    formatGigabytesFromMiB,
+    formatMetricValue,
+} from "@/lib/format";
 import {
     MetricsProvider, useHostsMetrics, useMetricsReady,
     useCpuMetrics, useGpuMetrics,
@@ -24,7 +29,16 @@ function CpuCard({ hostId, ...cardProps }: HostCardProps) {
     const { t } = useLanguage();
     if (!cpu) return null;
 
-    const content = (
+    const basicContent = (
+        <div className="grid grid-cols-2 gap-4 text-base font-semibold tabular-nums">
+            <Metric label={t.monitoring.cpu.power}
+                value={formatMetricValue(cpu.powerW, " W")} />
+            <Metric label={t.monitoring.cpu.temperature}
+                value={formatMetricValue(cpu.temperatureC, "°C", 0)} />
+        </div>
+    );
+
+    const normalContent = (
         <div className="grid grid-cols-2 gap-4 text-base font-semibold tabular-nums">
             <Metric label={t.monitoring.cpu.power}
                 value={formatMetricValue(cpu.powerW, " W")} />
@@ -32,14 +46,52 @@ function CpuCard({ hostId, ...cardProps }: HostCardProps) {
                 value={formatMetricValue(cpu.temperatureC, "°C", 0)} />
             <Metric label={t.monitoring.cpu.frequency}
                 value={formatMetricValue(cpu.freqMHz, " MHz", 0)} />
+            <Metric label={t.monitoring.cpu.ram}
+                value={`${formatGigabytesFromBytes(cpu.ramUsedBytes)} / ${formatGigabytesFromBytes(cpu.ramTotalBytes)}`} />
+            <Metric label={t.monitoring.cpu.swap}
+                value={`${formatGigabytesFromBytes(cpu.swapUsedBytes)} / ${formatGigabytesFromBytes(cpu.swapTotalBytes)}`} />
+        </div>
+    );
+
+    const expandedContent = (
+        <div className="flex min-w-0 flex-col gap-5">
+        <div className="grid grid-cols-2 gap-4 text-base font-semibold tabular-nums">
+            <Metric label={t.monitoring.cpu.power}
+                value={formatMetricValue(cpu.powerW, " W")} />
+            <Metric label={t.monitoring.cpu.temperature}
+                value={formatMetricValue(cpu.temperatureC, "°C", 0)} />
+            <Metric label={t.monitoring.cpu.frequency}
+                value={formatMetricValue(cpu.freqMHz, " MHz", 0)} />
+            <Metric label={t.monitoring.cpu.ram}
+                value={`${formatGigabytesFromBytes(cpu.ramUsedBytes)} / ${formatGigabytesFromBytes(cpu.ramTotalBytes)}`} />
+            <Metric label={t.monitoring.cpu.swap}
+                value={`${formatGigabytesFromBytes(cpu.swapUsedBytes)} / ${formatGigabytesFromBytes(cpu.swapTotalBytes)}`} />
+        </div>
+        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+            <Chart title={t.monitoring.cpu.power} maxPoints={30}
+                series={[{ id: "cpu-power", label: t.monitoring.cpu.power, value: cpu.powerW, color: "var(--accent-500)" }]}
+                formatValue={value => `${value.toFixed(1)} W`} />
+            <Chart title={t.monitoring.cpu.temperature} maxPoints={30}
+                series={[{ id: "cpu-temperature", label: t.monitoring.cpu.temperature, value: cpu.temperatureC, color: "var(--accent-700)" }]}
+                formatValue={value => `${value.toFixed(0)}°C`} />
+            <Chart title={t.monitoring.cpu.frequency} maxPoints={30}
+                series={[{ id: "cpu-frequency", label: t.monitoring.cpu.frequency, value: cpu.freqMHz, color: "var(--accent-500)" }]}
+                formatValue={value => `${value.toFixed(0)} MHz`} />
+            <Chart title={t.monitoring.cpu.ram} maxPoints={30}
+                series={[{ id: "cpu-ram", label: t.monitoring.cpu.ram, value: cpu.ramPercent, color: "var(--accent-700)" }]}
+                formatValue={value => `${value.toFixed(0)}%`} />
+            <Chart title={t.monitoring.cpu.swap} maxPoints={30}
+                series={[{ id: "cpu-swap", label: t.monitoring.cpu.swap, value: cpu.swapPercent, color: "var(--accent-500)" }]}
+                formatValue={value => `${value.toFixed(0)}%`} />
+        </div>
         </div>
     );
 
     return (
         <Card {...cardProps} title={t.monitoring.cpu.title}
             subtitle={`${hostId} · ${t.monitoring.cpu.subtitle}`}
-            basicContent={content} expandedContent={content}>
-            {content}
+            basicContent={basicContent} expandedContent={expandedContent}>
+            {normalContent}
         </Card>
     );
 }
@@ -50,6 +102,19 @@ function GpuCard({ hostId, ...cardProps }: HostCardProps) {
 
     if (!gpu) return null;
 
+    const basicContent = (
+        <div className="grid min-w-0 grid-cols-2 gap-3 text-sm font-semibold tabular-nums">
+            <Metric
+                label={t.monitoring.gpu.power}
+                value={formatMetricValue(gpu.powerW, " W")}
+            />
+            <Metric
+                label={t.monitoring.gpu.temperature}
+                value={formatMetricValue(gpu.temperatureC, "°C", 0)}
+            />
+        </div>
+    );
+
     const vramPercent =
         gpu.vramUsedMiB != null &&
         gpu.vramTotalMiB != null &&
@@ -57,16 +122,31 @@ function GpuCard({ hostId, ...cardProps }: HostCardProps) {
             ? (gpu.vramUsedMiB / gpu.vramTotalMiB) * 100
             : null;
 
-    const basicContent = (
-        <div className="grid min-w-0 grid-cols-2 gap-3 text-sm font-semibold tabular-nums">
+    const normalContent = (
+        <div className="grid min-w-0 grid-cols-2 gap-4 text-base font-semibold tabular-nums">
             <Metric
-                label={t.monitoring.gpu.title}
+                label={t.monitoring.gpu.usage}
                 value={formatMetricValue(gpu.utilPercent, "%")}
             />
             <Metric
-                label={t.monitoring.gpu.vramLabel}
-                value={formatMetricValue(vramPercent, "%")}
+                label={t.monitoring.gpu.power}
+                value={formatMetricValue(gpu.powerW, " W")}
             />
+            <Metric
+                label={t.monitoring.gpu.temperature}
+                value={formatMetricValue(gpu.temperatureC, "°C", 0)}
+            />
+            <Metric
+                label={t.monitoring.gpu.vramInUse}
+                value={`${formatGigabytesFromMiB(gpu.vramUsedMiB)} / ${formatGigabytesFromMiB(gpu.vramTotalMiB)}`}
+            >
+                <ProgressBar
+                    value={gpu.vramUsedMiB}
+                    max={gpu.vramTotalMiB ?? 100}
+                    label={t.monitoring.gpu.vramUsageLabel}
+                    suffix={formatMetricValue(vramPercent, "%")}
+                />
+            </Metric>
         </div>
     );
 
@@ -85,39 +165,7 @@ function GpuCard({ hostId, ...cardProps }: HostCardProps) {
             basicContent={basicContent}
             expandedContent={expandedContent}
         >
-            <div className="grid min-w-0 grid-cols-2 gap-4 text-base font-semibold tabular-nums">
-                <Metric
-                    label={t.monitoring.gpu.usage}
-                    value={formatMetricValue(gpu.utilPercent, "%")}
-                />
-
-                <Metric
-                    label={t.monitoring.gpu.power}
-                    value={formatMetricValue(gpu.powerW, " W")}
-                />
-
-                <Metric
-                    label={t.monitoring.gpu.temperature}
-                    value={formatMetricValue(gpu.temperatureC, "°C", 0)}
-                />
-
-                <Metric
-                    label={t.monitoring.gpu.vramInUse}
-                    value={`${formatMetricValue(
-                        gpu.vramUsedMiB != null ? gpu.vramUsedMiB / 1024 : null,
-                    )} / ${formatMetricValue(
-                        gpu.vramTotalMiB != null ? gpu.vramTotalMiB / 1024 : null,
-                    )} GB`}
-                >
-                    <ProgressBar
-                        value={gpu.vramUsedMiB}
-                        max={gpu.vramTotalMiB ?? 100}
-                        className="col-span-1"
-                        label={t.monitoring.gpu.vramUsageLabel}
-                        suffix={formatMetricValue(vramPercent, "%")}
-                    />
-                </Metric>
-            </div>
+            {normalContent}
         </Card>
     );
 }

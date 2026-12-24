@@ -12,18 +12,29 @@ export interface DiskFilesystem {
 export interface CpuMetricsData {
     temperatureC: number | null;
     powerW: number | null;
+    powerLimitW?: number | null;
     freqMHz: number | null;
+    maxFreqMHz?: number | null;
+    ramUsedBytes?: number | null;
+    ramTotalBytes?: number | null;
+    ramPercent?: number | null;
+    swapUsedBytes?: number | null;
+    swapTotalBytes?: number | null;
+    swapPercent?: number | null;
 }
 
 export interface GpuMetricsData {
     utilPercent: number | null;
     temperatureC: number | null;
     powerW: number | null;
+    powerLimitW?: number | null;
     vramUsedMiB: number | null;
     vramTotalMiB: number | null;
     pstate?: string | null;
     graphicsClockMHz?: number | null;
     memoryClockMHz?: number | null;
+    graphicsClockMaxMHz?: number | null;
+    memoryClockMaxMHz?: number | null;
     memoryUtilPercent?: number | null;
     encoderUtilPercent?: number | null;
     decoderUtilPercent?: number | null;
@@ -81,4 +92,5 @@ export interface ChartProps {
     series: ChartSeries[];
     formatValue?: (value: number) => string;
     maxPoints?: number;
+    title?: string;
 }

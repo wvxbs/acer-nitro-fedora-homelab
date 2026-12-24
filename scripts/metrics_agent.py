@@ -62,7 +62,19 @@ tm_sessions = {
 }
 previous_io = {}
 metrics_cache = {
-    "cpu": {"temperatureC": None, "powerW": None, "freqMHz": None},
+    "cpu": {
+        "temperatureC": None,
+        "powerW": None,
+        "powerLimitW": None,
+        "freqMHz": None,
+        "maxFreqMHz": None,
+        "ramUsedBytes": None,
+        "ramTotalBytes": None,
+        "ramPercent": None,
+        "swapUsedBytes": None,
+        "swapTotalBytes": None,
+        "swapPercent": None,
+    },
     "gpuAvailable": GPU_ENABLED,
     "gpu": None,
     "timeMachine": {},
@@ -153,11 +165,18 @@ def cpu_power():
 
 def cpu_frequency():
     frequencies = []
+    maximums = []
     for path in SYS_CPU.glob("cpu[0-9]*/cpufreq/scaling_cur_freq"):
         try:
             frequencies.append(int(path.read_text().strip()) / 1000)
         except (OSError, ValueError):
             continue
+
+        max_path = path.with_name("cpuinfo_max_freq")
+        try:
+            maximums.append(int(max_path.read_text().strip()) / 1000)
+        except (OSError, ValueError):
+            pass
     if not frequencies:
         try:
             frequencies = [float(v) for v in re.findall(
@@ -165,7 +184,53 @@ def cpu_frequency():
             )]
         except (OSError, ValueError):
             pass
-    return round(sum(frequencies) / len(frequencies), 1) if frequencies else None
+    return (
+        round(sum(frequencies) / len(frequencies), 1) if frequencies else None,
+        round(sum(maximums) / len(maximums), 1) if maximums else None,
+    )
+
+
+def memory_info():
+    try:
+        values = {}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            key, raw = line.split(":", 1)
+            values[key] = int(raw.strip().split()[0]) * 1024
+
+        ram_total = values["MemTotal"]
+        ram_available = values["MemAvailable"]
+        swap_total = values.get("SwapTotal", 0)
+        swap_free = values.get("SwapFree", 0)
+        ram_used = ram_total - ram_available
+        swap_used = swap_total - swap_free
+
+        return {
+            "ramUsedBytes": ram_used,
+            "ramTotalBytes": ram_total,
+            "ramPercent": round(ram_used / ram_total * 100, 1),
+            "swapUsedBytes": swap_used,
+            "swapTotalBytes": swap_total,
+            "swapPercent": round(swap_used / swap_total * 100, 1)
+            if swap_total else 0,
+        }
+    except (OSError, ValueError, KeyError, ZeroDivisionError):
+        return {
+            "ramUsedBytes": None, "ramTotalBytes": None, "ramPercent": None,
+            "swapUsedBytes": None, "swapTotalBytes": None, "swapPercent": None,
+        }
+
+
+def cpu_power_limit():
+    for path in Path("/sys/class/powercap").glob(
+        "intel-rapl:0/constraint_*_power_limit_uw"
+    ):
+        try:
+            value = int(path.read_text().strip()) / 1_000_000
+            if value > 0:
+                return round(value, 2)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def volume_io(path, samples):
@@ -269,6 +334,7 @@ def gpu_info():
         "utilPercent": None,
         "temperatureC": None,
         "powerW": None,
+        "powerLimitW": None,
         "vramUsedMiB": None,
         "vramTotalMiB": None,
         "pstate": None,
@@ -277,17 +343,22 @@ def gpu_info():
         "memoryUtilPercent": None,
         "encoderUtilPercent": None,
         "decoderUtilPercent": None,
+        "graphicsClockMaxMHz": None,
+        "memoryClockMaxMHz": None,
     }
 
     query_fields = ",".join([
         "utilization.gpu",
         "temperature.gpu",
         "power.draw",
+        "power.limit",
         "memory.used",
         "memory.total",
         "pstate",
         "clocks.current.graphics",
         "clocks.current.memory",
+        "clocks.max.graphics",
+        "clocks.max.memory",
         "utilization.memory",
         "utilization.encoder",
         "utilization.decoder",
@@ -310,7 +381,7 @@ def gpu_info():
 
         values = [v.strip() for v in lines[0].split(",")]
 
-        if len(values) < 11:
+        if len(values) < 14:
             return empty, (
                 f"Unexpected nvidia-smi column count: {len(values)}"
             )
@@ -319,14 +390,17 @@ def gpu_info():
             "utilPercent": _parse_nv_float(values[0]),
             "temperatureC": _parse_nv_float(values[1]),
             "powerW": _parse_nv_float(values[2]),
-            "vramUsedMiB": _parse_nv_int(values[3]),
-            "vramTotalMiB": _parse_nv_int(values[4]),
-            "pstate": _parse_nv_str(values[5]),
-            "graphicsClockMHz": _parse_nv_int(values[6]),
-            "memoryClockMHz": _parse_nv_int(values[7]),
-            "memoryUtilPercent": _parse_nv_float(values[8]),
-            "encoderUtilPercent": _parse_nv_float(values[9]),
-            "decoderUtilPercent": _parse_nv_float(values[10]),
+            "powerLimitW": _parse_nv_float(values[3]),
+            "vramUsedMiB": _parse_nv_int(values[4]),
+            "vramTotalMiB": _parse_nv_int(values[5]),
+            "pstate": _parse_nv_str(values[6]),
+            "graphicsClockMHz": _parse_nv_int(values[7]),
+            "memoryClockMHz": _parse_nv_int(values[8]),
+            "graphicsClockMaxMHz": _parse_nv_int(values[9]),
+            "memoryClockMaxMHz": _parse_nv_int(values[10]),
+            "memoryUtilPercent": _parse_nv_float(values[11]),
+            "encoderUtilPercent": _parse_nv_float(values[12]),
+            "decoderUtilPercent": _parse_nv_float(values[13]),
         }
 
         if all(v is None for v in parsed.values()):
@@ -470,10 +544,18 @@ def fast_collector():
     while True:
         started = time.monotonic()
         power, _ = cpu_power()
-        frequency = cpu_frequency()
+        frequency, max_frequency = cpu_frequency()
+        memory = memory_info()
+        power_limit = cpu_power_limit()
         volumes = collect_volume_activity()
         with cache_lock:
-            metrics_cache["cpu"].update(powerW=power, freqMHz=frequency)
+            metrics_cache["cpu"].update(
+                powerW=power,
+                powerLimitW=power_limit,
+                freqMHz=frequency,
+                maxFreqMHz=max_frequency,
+                **memory,
+            )
             for key, data in volumes.items():
                 metrics_cache["timeMachine"].setdefault(key, {}).update(data)
             metrics_cache["timestamp"] = time.time()
