@@ -5,7 +5,12 @@
   "dashboard": {
     "services": [
       { "name": "Jellyfin", "url": "http://192.0.2.10:8096", "description": "Filmes e séries", "tags": ["media"], "container": "jellyfin" },
-      { "name": "Cockpit", "url": "https://192.0.2.10:9090", "description": "Gerenciamento do host", "tags": ["ops"] }
+      { "name": "Transmission", "url": "http://192.0.2.10:9091", "description": "Gerenciador de torrents", "tags": ["media"], "container": "transmission" },
+      { "name": "Home Assistant", "url": "http://192.0.2.10:8123", "description": "Automação residencial", "tags": ["iot"], "container": "home-assistant" },
+      { "name": "go2rtc", "url": "http://192.0.2.10:1984", "description": "Streams e câmeras", "tags": ["iot"], "container": "go2rtc" },
+      { "name": "Cockpit", "url": "https://192.0.2.10:9090", "description": "Gerenciamento do host", "tags": ["ops"] },
+      { "name": "Portainer", "url": "https://192.0.2.10:9443", "description": "Administração de containers", "tags": ["ops"], "container": "portainer" },
+      { "name": "AdGuard Home", "url": "http://192.0.2.10:3001", "description": "DNS e bloqueio de anúncios", "tags": ["ops"], "container": "adguard-home" }
     ],
     "samba": {
       "url": "smb://192.0.2.11/Drop",
