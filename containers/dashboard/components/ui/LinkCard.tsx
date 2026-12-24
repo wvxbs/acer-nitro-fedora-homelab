@@ -30,15 +30,7 @@ export default function LinkCard({
         </code>
     );
 
-    const healthVariant = health?.health === "unhealthy"
-        ? "danger"
-        : health?.state === "running"
-            ? "success"
-            : health?.state === "starting"
-                ? "warning"
-                : health
-                    ? "danger"
-                    : "neutral";
+    const healthVariant = "neutral" as const;
     const healthLabel = health?.health === "unhealthy"
         ? "unhealthy"
         : health?.state ?? t.health.unavailable;

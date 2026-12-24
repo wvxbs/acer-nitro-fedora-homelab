@@ -138,6 +138,23 @@ export interface DockerMetricsResponse {
     minecraft: MinecraftMetrics | null;
 }
 
+export interface ServiceMetricPoint {
+    label: string;
+    value: string | number;
+}
+
+export interface ServiceMetrics {
+    id: string;
+    name: string;
+    source: "public" | "token";
+    status: "ok" | "unavailable";
+    points: ServiceMetricPoint[];
+}
+
+export interface ServiceMetricsResponse {
+    services: ServiceMetrics[];
+}
+
 export interface TimeMachineVolumeConfig {
     id: string;
     name: string;

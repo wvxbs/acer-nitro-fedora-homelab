@@ -33,6 +33,24 @@ docker compose --env-file compose/.env -f containers/dashboard/docker-compose.ya
 
 O coletor precisa rodar no host com `HOMELAB_CONFIG_FILE` apontando para o mesmo `config.json` usado pela instalação. A dashboard descobre os hosts e o token diretamente desse arquivo.
 
+### Métricas dos serviços
+
+A dashboard mostra no Monitoramento somente métricas próprias que o serviço expõe. Jellyfin e go2rtc têm consultas públicas; sessões do Jellyfin, Home Assistant, AdGuard Home e Portainer precisam de autenticação.
+
+Para habilitar essas integrações, adicione um único mapa JSON ao `compose/.env` privado:
+
+```dotenv
+SERVICE_METRICS_TOKENS='{"Jellyfin":"TOKEN_DO_JELLYFIN","Home Assistant":"TOKEN_LONG_LIVED_DO_HOME_ASSISTANT","Portainer":"TOKEN_DA_API"}'
+```
+
+Para o AdGuard Home, use credenciais no mesmo mapa:
+
+```dotenv
+SERVICE_METRICS_TOKENS='{"AdGuard Home":{"username":"USUARIO","password":"SENHA"}}'
+```
+
+Os tokens ficam somente no ambiente do container da dashboard e não são enviados ao navegador. Depois de alterar o `.env`, recrie a dashboard.
+
 Para atualizar e recriar toda a stack, execute `./scripts/update-containers.sh`. O script pede confirmação, atualiza imagens, reconstrói serviços locais, aguarda os serviços iniciarem e executa `docker system prune -a`. Ele não remove volumes. A operação também inicia os perfis sob demanda, incluindo Minecraft, IoT e Waydroid.
 
 ## Dashboard

@@ -7,6 +7,7 @@ import Metric from "@/components/metrics/Metric";
 import ProgressBar from "@/components/ui/ProgressBar";
 import Chart from "@/components/ui/Chart";
 import MinecraftCard from "@/components/ui/MinecraftCard";
+import ServiceMetricsCard from "@/components/ui/ServiceMetricsCard";
 import GpuMetrics from "@/app/monitoring/_components/GpuMetrics";
 import BackupCard from "@/app/monitoring/_components/BackupCard";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -21,7 +22,7 @@ import {
 } from "@/contexts/MetricsContext";
 import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
 import { useEffect, useState } from "react";
-import type { DockerMetricsResponse } from "@/types/layout";
+import type { DockerMetricsResponse, ServiceMetricsResponse } from "@/types/layout";
 
 interface HostCardProps extends CardProps {
     hostId: string;
@@ -187,6 +188,7 @@ function MonitoringContent() {
         containers: {},
         minecraft: null,
     });
+    const [serviceMetrics, setServiceMetrics] = useState<ServiceMetricsResponse>({ services: [] });
 
     useEffect(() => {
         let active = true;
@@ -210,6 +212,23 @@ function MonitoringContent() {
             active = false;
             window.clearInterval(timer);
         };
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        async function refreshServiceMetrics() {
+            try {
+                const response = await fetch("/api/service-metrics", { cache: "no-store" });
+                if (active && response.ok) {
+                    setServiceMetrics(await response.json() as ServiceMetricsResponse);
+                }
+            } catch {
+                // Integrações indisponíveis não geram cards vazios.
+            }
+        }
+        void refreshServiceMetrics();
+        const timer = window.setInterval(refreshServiceMetrics, 30000);
+        return () => { active = false; window.clearInterval(timer); };
     }, []);
 
     if (!ready || !config || !hosts.length) {
@@ -238,6 +257,10 @@ function MonitoringContent() {
             <MinecraftCard key="minecraft-java" metrics={docker.minecraft} />,
         );
     }
+
+    cards.push(...serviceMetrics.services.map(metric => (
+        <ServiceMetricsCard key={`service-metrics-${metric.id}`} metric={metric} />
+    )));
 
     return <div className="w-full">
         <CardContainer page="monitoring">{cards}</CardContainer>
