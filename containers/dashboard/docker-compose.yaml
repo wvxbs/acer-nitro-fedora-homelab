@@ -15,6 +15,7 @@ services:
     volumes:
       - .:/app
       - /app/node_modules
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ../../compose/config.json:/etc/homelab/config.json:ro
       - ../../compose/config.example.json:/etc/homelab/config.example.json:ro
 

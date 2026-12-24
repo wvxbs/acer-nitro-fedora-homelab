@@ -4,7 +4,7 @@
   },
   "dashboard": {
     "services": [
-      { "name": "Jellyfin", "url": "http://192.0.2.10:8096", "description": "Filmes e séries", "tags": ["media"] },
+      { "name": "Jellyfin", "url": "http://192.0.2.10:8096", "description": "Filmes e séries", "tags": ["media"], "container": "jellyfin" },
       { "name": "Cockpit", "url": "https://192.0.2.10:9090", "description": "Gerenciamento do host", "tags": ["ops"] }
     ],
     "samba": {

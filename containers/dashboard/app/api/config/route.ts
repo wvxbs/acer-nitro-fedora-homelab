@@ -36,6 +36,7 @@ export async function GET() {
             url: service.url,
             desc: service.desc ?? service.description ?? "",
             tags: service.tags ?? [],
+            container: service.container,
         })),
         samba: source.dashboard?.samba ?? { url: "", windowsPath: "" },
         storage: source.dashboard?.storage ?? [],

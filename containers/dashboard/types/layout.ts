@@ -56,6 +56,7 @@ export interface LinkCardProps extends CardProps {
     href?: string;
     url?: string;
     tags?: string[];
+    health?: ContainerHealth;
 }
 
 export interface ButtonProps {
@@ -113,6 +114,28 @@ export interface DashboardService {
     url: string;
     desc?: string;
     tags: string[];
+    container?: string;
+}
+
+export interface ContainerHealth {
+    state: string;
+    status: string;
+    health: string | null;
+}
+
+export interface MinecraftMetrics extends ContainerHealth {
+    cpuPercent: number | null;
+    memoryUsageBytes: number | null;
+    memoryLimitBytes: number | null;
+    playersOnline: number | null;
+    maxPlayers: number | null;
+    playerNames: string[];
+    tps: number | null;
+}
+
+export interface DockerMetricsResponse {
+    containers: Record<string, ContainerHealth>;
+    minecraft: MinecraftMetrics | null;
 }
 
 export interface TimeMachineVolumeConfig {

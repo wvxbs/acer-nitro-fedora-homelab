@@ -12,6 +12,7 @@ export default function LinkCard({
     url,
     tags = [],
     desc,
+    health,
     ...cardProps
 }: LinkCardProps) {
     const { t } = useLanguage();
@@ -29,9 +30,23 @@ export default function LinkCard({
         </code>
     );
 
+    const healthVariant = health?.health === "unhealthy"
+        ? "danger"
+        : health?.state === "running"
+            ? "success"
+            : health?.state === "starting"
+                ? "warning"
+                : health
+                    ? "danger"
+                    : "neutral";
+    const healthLabel = health?.health === "unhealthy"
+        ? "unhealthy"
+        : health?.state ?? t.health.unavailable;
+
     const tagsBlock = tags.length > 0 ? (
         <div className="select-none flex flex-wrap gap-2">
             <Pill variant="accent">{protocol}</Pill>
+            <Pill variant={healthVariant}>{healthLabel}</Pill>
             {tags.map(tag => (
                 <Pill key={tag} variant="neutral">
                     #{tag}
@@ -41,6 +56,7 @@ export default function LinkCard({
     ) : (
         <div className="select-none">
             <Pill variant="accent">{protocol}</Pill>
+            <Pill variant={healthVariant}>{healthLabel}</Pill>
         </div>
     );
 
