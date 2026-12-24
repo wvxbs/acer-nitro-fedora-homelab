@@ -6,6 +6,7 @@ import CardContainer from "@/components/layout/CardContainer";
 import Metric from "@/components/metrics/Metric";
 import ProgressBar from "@/components/ui/ProgressBar";
 import Chart from "@/components/ui/Chart";
+import MinecraftCard from "@/components/ui/MinecraftCard";
 import GpuMetrics from "@/app/monitoring/_components/GpuMetrics";
 import BackupCard from "@/app/monitoring/_components/BackupCard";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -19,6 +20,8 @@ import {
     useCpuMetrics, useGpuMetrics,
 } from "@/contexts/MetricsContext";
 import { useDashboardConfig } from "@/contexts/DashboardConfigContext";
+import { useEffect, useState } from "react";
+import type { DockerMetricsResponse } from "@/types/layout";
 
 interface HostCardProps extends CardProps {
     hostId: string;
@@ -180,6 +183,34 @@ function MonitoringContent() {
     const hosts = useHostsMetrics();
     const { t } = useLanguage();
     const config = useDashboardConfig();
+    const [docker, setDocker] = useState<DockerMetricsResponse>({
+        containers: {},
+        minecraft: null,
+    });
+
+    useEffect(() => {
+        let active = true;
+
+        async function refreshDocker() {
+            try {
+                const response = await fetch("/api/docker", { cache: "no-store" });
+
+                if (active && response.ok) {
+                    setDocker(await response.json() as DockerMetricsResponse);
+                }
+            } catch {
+                // Sem socket Docker, o card permanece oculto até o servidor ser detectado.
+            }
+        }
+
+        void refreshDocker();
+        const timer = window.setInterval(refreshDocker, 10000);
+
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+        };
+    }, []);
 
     if (!ready || !config || !hosts.length) {
         return <div className="p-6 text-sm text-neutral-500">
@@ -201,6 +232,12 @@ function MonitoringContent() {
                 name={volume.name} description={volume.description}
             />),
     ]);
+
+    if (docker.minecraft) {
+        cards.push(
+            <MinecraftCard key="minecraft-java" metrics={docker.minecraft} />,
+        );
+    }
 
     return <div className="w-full">
         <CardContainer page="monitoring">{cards}</CardContainer>
