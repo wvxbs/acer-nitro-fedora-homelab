@@ -35,7 +35,7 @@ services:
       # Armazenamento
       - ${BACKUP_MOUNT_BASE}:/srv/backups/time-machine:ro
       - ${FILE_DROP_DIR}:/downloads:ro
-      - ${HOMELAB_CONFIG_FILE:-./config.json}:/etc/homelab/config.json:ro
+      - ./config.json:/etc/homelab/config.json:ro
       - ./config.example.json:/etc/homelab/config.example.json:ro
 
     deploy:
