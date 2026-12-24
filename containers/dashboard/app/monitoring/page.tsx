@@ -5,9 +5,9 @@ import Card from "@/components/ui/Card";
 import CardContainer from "@/components/layout/CardContainer";
 import Metric from "@/components/metrics/Metric";
 import ProgressBar from "@/components/ui/ProgressBar";
-import Chart from "@/components/ui/Chart";
 import MinecraftCard from "@/components/ui/MinecraftCard";
 import ServiceMetricsCard from "@/components/ui/ServiceMetricsCard";
+import MonitoringChart from "@/app/monitoring/_components/MonitoringChart";
 import GpuMetrics from "@/app/monitoring/_components/GpuMetrics";
 import BackupCard from "@/app/monitoring/_components/BackupCard";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -33,6 +33,9 @@ function CpuCard({ hostId, ...cardProps }: HostCardProps) {
     const { t } = useLanguage();
     if (!cpu) return null;
 
+    const ramPercent = cpu.ramPercent ?? null;
+    const swapPercent = cpu.swapPercent ?? null;
+
     const basicContent = (
         <div className="grid grid-cols-2 gap-4 text-base font-semibold tabular-nums">
             <Metric label={t.monitoring.cpu.power}
@@ -51,9 +54,13 @@ function CpuCard({ hostId, ...cardProps }: HostCardProps) {
             <Metric label={t.monitoring.cpu.frequency}
                 value={formatMetricValue(cpu.freqMHz, " MHz", 0)} />
             <Metric label={t.monitoring.cpu.ram}
-                value={`${formatGigabytesFromBytes(cpu.ramUsedBytes)} / ${formatGigabytesFromBytes(cpu.ramTotalBytes)}`} />
+                value={`${formatGigabytesFromBytes(cpu.ramUsedBytes)} / ${formatGigabytesFromBytes(cpu.ramTotalBytes)}`}>
+                <ProgressBar value={ramPercent} label={t.monitoring.cpu.ram} suffix={formatMetricValue(ramPercent, "%")} />
+            </Metric>
             <Metric label={t.monitoring.cpu.swap}
-                value={`${formatGigabytesFromBytes(cpu.swapUsedBytes)} / ${formatGigabytesFromBytes(cpu.swapTotalBytes)}`} />
+                value={`${formatGigabytesFromBytes(cpu.swapUsedBytes)} / ${formatGigabytesFromBytes(cpu.swapTotalBytes)}`}>
+                <ProgressBar value={swapPercent} label={t.monitoring.cpu.swap} suffix={formatMetricValue(swapPercent, "%")} />
+            </Metric>
         </div>
     );
 
@@ -67,24 +74,28 @@ function CpuCard({ hostId, ...cardProps }: HostCardProps) {
             <Metric label={t.monitoring.cpu.frequency}
                 value={formatMetricValue(cpu.freqMHz, " MHz", 0)} />
             <Metric label={t.monitoring.cpu.ram}
-                value={`${formatGigabytesFromBytes(cpu.ramUsedBytes)} / ${formatGigabytesFromBytes(cpu.ramTotalBytes)}`} />
+                value={`${formatGigabytesFromBytes(cpu.ramUsedBytes)} / ${formatGigabytesFromBytes(cpu.ramTotalBytes)}`}>
+                <ProgressBar value={ramPercent} label={t.monitoring.cpu.ram} suffix={formatMetricValue(ramPercent, "%")} />
+            </Metric>
             <Metric label={t.monitoring.cpu.swap}
-                value={`${formatGigabytesFromBytes(cpu.swapUsedBytes)} / ${formatGigabytesFromBytes(cpu.swapTotalBytes)}`} />
+                value={`${formatGigabytesFromBytes(cpu.swapUsedBytes)} / ${formatGigabytesFromBytes(cpu.swapTotalBytes)}`}>
+                <ProgressBar value={swapPercent} label={t.monitoring.cpu.swap} suffix={formatMetricValue(swapPercent, "%")} />
+            </Metric>
         </div>
         <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-            <Chart title={t.monitoring.cpu.power} maxPoints={30}
+            <MonitoringChart historyKey={`cpu:${hostId}:power`} title={t.monitoring.cpu.power} maxPoints={30}
                 series={[{ id: "cpu-power", label: t.monitoring.cpu.power, value: cpu.powerW, color: "var(--accent-500)" }]}
                 formatValue={value => `${value.toFixed(1)} W`} />
-            <Chart title={t.monitoring.cpu.temperature} maxPoints={30}
+            <MonitoringChart historyKey={`cpu:${hostId}:temperature`} title={t.monitoring.cpu.temperature} maxPoints={30}
                 series={[{ id: "cpu-temperature", label: t.monitoring.cpu.temperature, value: cpu.temperatureC, color: "var(--accent-700)" }]}
                 formatValue={value => `${value.toFixed(0)}°C`} />
-            <Chart title={t.monitoring.cpu.frequency} maxPoints={30}
+            <MonitoringChart historyKey={`cpu:${hostId}:frequency`} title={t.monitoring.cpu.frequency} maxPoints={30}
                 series={[{ id: "cpu-frequency", label: t.monitoring.cpu.frequency, value: cpu.freqMHz, color: "var(--accent-500)" }]}
                 formatValue={value => `${value.toFixed(0)} MHz`} />
-            <Chart title={t.monitoring.cpu.ram} maxPoints={30}
+            <MonitoringChart historyKey={`cpu:${hostId}:ram`} title={t.monitoring.cpu.ram} maxPoints={30}
                 series={[{ id: "cpu-ram", label: t.monitoring.cpu.ram, value: cpu.ramPercent, color: "var(--accent-700)" }]}
                 formatValue={value => `${value.toFixed(0)}%`} />
-            <Chart title={t.monitoring.cpu.swap} maxPoints={30}
+            <MonitoringChart historyKey={`cpu:${hostId}:swap`} title={t.monitoring.cpu.swap} maxPoints={30}
                 series={[{ id: "cpu-swap", label: t.monitoring.cpu.swap, value: cpu.swapPercent, color: "var(--accent-500)" }]}
                 formatValue={value => `${value.toFixed(0)}%`} />
         </div>

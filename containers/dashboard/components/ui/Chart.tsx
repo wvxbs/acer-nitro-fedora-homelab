@@ -1,14 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
-
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { ChartProps, ChartSeries } from "@/types/metrics";
-
-interface Sample {
-    values: Record<string, number | null>;
-}
+import type { ChartProps } from "@/types/metrics";
 
 const CHART_WIDTH = 640;
 const CHART_HEIGHT = 220;
@@ -22,47 +16,19 @@ const PLOT = {
 
 const DEFAULT_FORMAT = (value: number) => value.toFixed(1);
 
-function collectSample(series: ChartSeries[]): Sample {
-    const values: Record<string, number | null> = {};
-
-    for (const item of series) {
-        values[item.id] =
-            item.value != null && Number.isFinite(item.value)
-                ? item.value
-                : null;
-    }
-
-    return { values };
-}
-
 export default function Chart({
     series,
     formatValue = DEFAULT_FORMAT,
     maxPoints = 60,
     title,
+    history = [],
 }: ChartProps) {
-    const [history, setHistory] = useState<{
-        prevSeries: ChartSeries[];
-        samples: Sample[];
-    }>(() => ({
-        prevSeries: series,
-        samples: [collectSample(series)],
-    }));
-
-    if (history.prevSeries !== series) {
-        const nextSamples = [
-            ...history.samples,
-            collectSample(series),
-        ].slice(-Math.max(2, maxPoints));
-
-        setHistory({
-            prevSeries: series,
-            samples: nextSamples,
-        });
-    }
-
     const { t, format } = useLanguage();
-    const { samples } = history;
+    const values = history.length > 0
+        ? history.slice(-Math.max(2, maxPoints))
+        : [series[0]?.value ?? null];
+    const seriesId = series[0]?.id ?? "value";
+    const samples = values.map(value => ({ values: { [seriesId]: value } }));
 
     const validValues = samples.flatMap((sample) =>
         series

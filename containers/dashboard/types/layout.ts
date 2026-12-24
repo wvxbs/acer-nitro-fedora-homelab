@@ -82,25 +82,6 @@ export interface ProgressBarProps {
     suffix?: string;
 }
 
-export interface MetricValueProps {
-    label: string;
-    value: string;
-    children?: React.ReactNode;
-}
-
-export interface ChartSeries {
-    id: string;
-    label: string;
-    value: number | null | undefined;
-    color: string;
-}
-
-export interface ChartProps {
-    series: ChartSeries[];
-    formatValue?: (value: number) => string;
-    maxPoints?: number;
-}
-
 // Configuration
 
 export interface RouteConfig {

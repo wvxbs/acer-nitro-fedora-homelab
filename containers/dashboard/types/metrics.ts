@@ -93,4 +93,7 @@ export interface ChartProps {
     formatValue?: (value: number) => string;
     maxPoints?: number;
     title?: string;
+    history?: MetricHistory;
 }
+
+export type MetricHistory = Array<number | null>;

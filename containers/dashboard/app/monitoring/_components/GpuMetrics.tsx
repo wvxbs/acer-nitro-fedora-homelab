@@ -3,7 +3,7 @@
 import Metric from "@/components/metrics/Metric";
 import ProgressBar from "@/components/ui/ProgressBar";
 import Pill from "@/components/ui/Pill";
-import Chart from "@/components/ui/Chart";
+import MonitoringChart from "@/app/monitoring/_components/MonitoringChart";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
     formatGigabytesFromMiB,
@@ -114,19 +114,19 @@ export default function GpuMetrics({ hostId }: GpuMetricsProps) {
             </section>
 
             <section className="grid min-w-0 gap-5 lg:grid-cols-2">
-                <Chart title={t.monitoring.gpu.usage} maxPoints={30}
+                <MonitoringChart historyKey={`gpu:${hostId}:usage`} title={t.monitoring.gpu.usage} maxPoints={30}
                     series={[{ id: "gpu-usage", label: t.monitoring.gpu.usage, value: gpu.utilPercent, color: "var(--accent-500)" }]}
                     formatValue={value => `${value.toFixed(0)}%`} />
-                <Chart title={t.monitoring.gpu.power} maxPoints={30}
+                <MonitoringChart historyKey={`gpu:${hostId}:power`} title={t.monitoring.gpu.power} maxPoints={30}
                     series={[{ id: "gpu-power", label: t.monitoring.gpu.power, value: gpu.powerW, color: "var(--accent-700)" }]}
                     formatValue={value => `${value.toFixed(1)} W`} />
-                <Chart title={t.monitoring.gpu.temperature} maxPoints={30}
+                <MonitoringChart historyKey={`gpu:${hostId}:temperature`} title={t.monitoring.gpu.temperature} maxPoints={30}
                     series={[{ id: "gpu-temperature", label: t.monitoring.gpu.temperature, value: gpu.temperatureC, color: "var(--accent-500)" }]}
                     formatValue={value => `${value.toFixed(0)}°C`} />
-                <Chart title={t.monitoring.gpu.graphicsClock} maxPoints={30}
+                <MonitoringChart historyKey={`gpu:${hostId}:graphics-clock`} title={t.monitoring.gpu.graphicsClock} maxPoints={30}
                     series={[{ id: "gpu-graphics-clock", label: t.monitoring.gpu.graphicsClock, value: gpu.graphicsClockMHz, color: "var(--accent-700)" }]}
                     formatValue={value => `${value.toFixed(0)} MHz`} />
-                <Chart title={t.monitoring.gpu.memoryClock} maxPoints={30}
+                <MonitoringChart historyKey={`gpu:${hostId}:memory-clock`} title={t.monitoring.gpu.memoryClock} maxPoints={30}
                     series={[{ id: "gpu-memory-clock", label: t.monitoring.gpu.memoryClock, value: gpu.memoryClockMHz, color: "var(--accent-500)" }]}
                     formatValue={value => `${value.toFixed(0)} MHz`} />
             </section>
