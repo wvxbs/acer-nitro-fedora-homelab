@@ -105,9 +105,6 @@ export interface ContainerHealth {
 }
 
 export interface MinecraftMetrics extends ContainerHealth {
-    cpuPercent: number | null;
-    memoryUsageBytes: number | null;
-    memoryLimitBytes: number | null;
     playersOnline: number | null;
     maxPlayers: number | null;
     playerNames: string[];
@@ -127,8 +124,6 @@ export interface ServiceMetricPoint {
 export interface ServiceMetrics {
     id: string;
     name: string;
-    source: "public" | "token";
-    status: "ok" | "unavailable";
     points: ServiceMetricPoint[];
 }
 

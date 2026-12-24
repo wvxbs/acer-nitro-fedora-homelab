@@ -69,8 +69,6 @@
   "minecraft": {
     "title": "Minecraft",
     "description": "Server state and metrics",
-    "cpu": "Container CPU",
-    "memory": "Container memory",
     "players": "Players",
     "tps": "TPS",
     "notFound": "Container not found"
@@ -103,6 +101,9 @@
       "memoryController": "Memory controller",
       "encoder": "Encoder",
       "decoder": "Decoder"
+    },
+    "serviceMetrics": {
+      "title": "Service-specific metrics"
     },
     "timeMachine": {
       "active": "Activity detected",

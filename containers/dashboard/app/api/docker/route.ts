@@ -49,21 +49,6 @@ interface DockerInspect {
     State?: { Status?: string; Health?: { Status?: string } };
 }
 
-interface DockerStats {
-    cpu_stats?: { cpu_usage?: { total_usage?: number }; system_cpu_usage?: number; online_cpus?: number };
-    precpu_stats?: { cpu_usage?: { total_usage?: number }; system_cpu_usage?: number };
-    memory_stats?: { usage?: number; limit?: number };
-}
-
-function cpuPercent(stats: DockerStats): number | null {
-    const cpu = stats.cpu_stats;
-    const previous = stats.precpu_stats;
-    const cpuDelta = (cpu?.cpu_usage?.total_usage ?? 0) - (previous?.cpu_usage?.total_usage ?? 0);
-    const systemDelta = (cpu?.system_cpu_usage ?? 0) - (previous?.system_cpu_usage ?? 0);
-    if (cpuDelta <= 0 || systemDelta <= 0) return null;
-    return Number((cpuDelta / systemDelta * (cpu?.online_cpus ?? 1) * 100).toFixed(1));
-}
-
 function rconCommand(command: string): Promise<string> {
     return new Promise((resolve, reject) => {
         const socket = connect({
@@ -168,26 +153,10 @@ export async function GET() {
         let minecraft: MinecraftMetrics | null = null;
         if (minecraftContainer) {
             const base = byName.minecraftJava ?? byName["minecraft-java"];
-            try {
-                const stats = await dockerRequest<DockerStats>(
-                    `/containers/${minecraftContainer.Id}/stats?stream=false`,
-                );
-                minecraft = {
-                    ...(base ?? { state: minecraftContainer.State ?? "unknown", status: minecraftContainer.Status ?? "", health: null }),
-                    cpuPercent: cpuPercent(stats),
-                    memoryUsageBytes: stats.memory_stats?.usage ?? null,
-                    memoryLimitBytes: stats.memory_stats?.limit ?? null,
-                    ...(await minecraftRcon()),
-                };
-            } catch {
-                minecraft = {
-                    ...(base ?? { state: minecraftContainer.State ?? "unknown", status: minecraftContainer.Status ?? "", health: null }),
-                    cpuPercent: null,
-                    memoryUsageBytes: null,
-                    memoryLimitBytes: null,
-                    ...(await minecraftRcon()),
-                };
-            }
+            minecraft = {
+                ...(base ?? { state: minecraftContainer.State ?? "unknown", status: minecraftContainer.Status ?? "", health: null }),
+                ...(await minecraftRcon()),
+            };
         }
 
         return NextResponse.json({ containers: byName, minecraft } satisfies DockerMetricsResponse);

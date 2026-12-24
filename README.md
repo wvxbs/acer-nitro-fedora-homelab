@@ -49,6 +49,14 @@ Para o AdGuard Home, use credenciais no mesmo mapa:
 SERVICE_METRICS_TOKENS='{"AdGuard Home":{"username":"USUARIO","password":"SENHA"}}'
 ```
 
+Onde gerar cada credencial:
+
+- Jellyfin: painel administrativo → `API Keys` → `+`.
+- Home Assistant: perfil do usuário → `Long-Lived Access Tokens` → `Create Token`.
+- Portainer: menu do usuário → `My account` → `Access tokens` → `Add access token`.
+- AdGuard Home: `Settings` → `Users`; use o usuário e a senha da interface.
+- Transmission: `Preferences` → `Remote` → habilite autenticação e use usuário/senha.
+
 Os tokens ficam somente no ambiente do container da dashboard e não são enviados ao navegador. Depois de alterar o `.env`, recrie a dashboard.
 
 Para atualizar e recriar toda a stack, execute `./scripts/update-containers.sh`. O script pede confirmação, atualiza imagens, reconstrói serviços locais, aguarda os serviços iniciarem e executa `docker system prune -a`. Ele não remove volumes. A operação também inicia os perfis sob demanda, incluindo Minecraft, IoT e Waydroid.

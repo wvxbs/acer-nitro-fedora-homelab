@@ -50,12 +50,10 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T | null
     }
 }
 
-function result(service: DashboardService, source: "public" | "token", points: ServiceMetrics["points"]): ServiceMetrics {
+function result(service: DashboardService, points: ServiceMetrics["points"]): ServiceMetrics {
     return {
         id: service.container ?? service.name,
         name: service.name,
-        source,
-        status: "ok",
         points,
     };
 }
@@ -67,7 +65,7 @@ async function jellyfin(service: DashboardService, auth: TokenConfig | null) {
             headers: { "X-Emby-Token": auth.token },
         });
         if (sessions) {
-            return result(service, "token", [
+            return result(service, [
                 { label: "Sessões", value: sessions.length },
                 { label: "Reproduzindo", value: sessions.filter(session => session.IsPlaying).length },
                 { label: "Usuários", value: new Set(sessions.map(session => session.UserName).filter(Boolean)).size },
@@ -76,7 +74,7 @@ async function jellyfin(service: DashboardService, auth: TokenConfig | null) {
     }
 
     const info = await requestJson<{ ServerName?: string; Version?: string }>(`${base}/System/Info/Public`);
-    return info ? result(service, "public", [
+    return info ? result(service, [
         { label: "Servidor", value: info.ServerName ?? service.name },
         { label: "Versão", value: info.Version ?? "—" },
     ]) : null;
@@ -91,7 +89,7 @@ async function go2rtc(service: DashboardService) {
         const value = (stream as { consumers?: unknown[] }).consumers;
         return total + (Array.isArray(value) ? value.length : 0);
     }, 0);
-    return result(service, "public", [
+    return result(service, [
         { label: "Streams", value: entries.length },
         { label: "Clientes", value: consumers },
     ]);
@@ -103,7 +101,7 @@ async function homeAssistant(service: DashboardService, auth: TokenConfig | null
         headers: { Authorization: `Bearer ${auth.token}` },
     });
     if (!states) return null;
-    return result(service, "token", [
+    return result(service, [
         { label: "Entidades", value: states.length },
         { label: "Indisponíveis", value: states.filter(item => item.state === "unavailable").length },
         { label: "Automações", value: states.filter(item => item.entity_id?.startsWith("automation.")).length },
@@ -147,7 +145,7 @@ async function transmission(service: DashboardService, auth: TokenConfig | null)
     if (!list) return null;
     const downloading = list.filter(torrent => torrent.status === 4).length;
     const seeding = list.filter(torrent => torrent.status === 6).length;
-    return result(service, auth ? "token" : "public", [
+    return result(service, [
         { label: "Torrents", value: list.length },
         { label: "Baixando", value: downloading },
         { label: "Semeando", value: seeding },
@@ -167,7 +165,7 @@ async function adGuard(service: DashboardService, auth: TokenConfig | null) {
     }
     const stats = await requestJson<{ num_dns_queries?: number; num_blocked_filtering?: number }>(`${service.url.replace(/\/$/, "")}/control/stats`, { headers });
     if (!stats) return null;
-    return result(service, "token", [
+    return result(service, [
         { label: "Consultas DNS", value: stats.num_dns_queries ?? 0 },
         { label: "Bloqueios", value: stats.num_blocked_filtering ?? 0 },
     ]);
@@ -179,7 +177,7 @@ async function portainer(service: DashboardService, auth: TokenConfig | null) {
         headers: { "X-API-Key": auth.token, Authorization: `Bearer ${auth.token}` },
     });
     if (!endpoints) return null;
-    return result(service, "token", [
+    return result(service, [
         { label: "Endpoints", value: endpoints.length },
         { label: "Online", value: endpoints.filter(endpoint => endpoint.Status === 1).length },
     ]);
