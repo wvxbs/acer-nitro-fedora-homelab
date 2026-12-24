@@ -51,7 +51,7 @@
   "storage": {
     "title": "Armazenamento",
     "description": "Compartilhamentos disponíveis na rede",
-    "open": "Abrir"
+    "open": "Abrir Diretório"
   },
   "services": {
     "open": "Abrir serviço",

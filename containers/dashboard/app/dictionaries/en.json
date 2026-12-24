@@ -51,7 +51,7 @@
   "storage": {
     "title": "Storage",
     "description": "Network shares available",
-    "open": "Open"
+    "open": "Open Directory"
   },
   "services": {
     "open": "Open service",
